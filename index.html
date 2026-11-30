@@ -2,12 +2,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
 
 <title>MINI SCADA</title>
 
-<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js">
+</script>
 
 <style>
 
@@ -25,119 +28,159 @@ body {
 .container {
   max-width: 750px;
   margin: auto;
-  padding: 20px;
+  padding: 18px;
 }
 
-.header {
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-.header h1 {
+h1 {
   color: #38bdf8;
+  text-align: center;
   margin-bottom: 5px;
 }
 
 .subtitle {
+  text-align: center;
   color: #94a3b8;
-  font-size: 14px;
+  margin-bottom: 25px;
 }
 
 .card {
   background: #111e30;
   border: 1px solid #334155;
-  border-radius: 16px;
-  padding: 20px;
-  margin-bottom: 16px;
-}
-
-.status {
-  color: #f87171;
-  font-weight: bold;
-  margin: 10px 0;
-}
-
-.online {
-  color: #4ade80;
-}
-
-.voltage {
-  text-align: center;
-  font-size: 60px;
-  font-weight: bold;
-  color: #38bdf8;
-}
-
-.unit {
-  font-size: 25px;
+  border-radius: 15px;
+  padding: 18px;
+  margin-bottom: 15px;
 }
 
 .label {
   color: #94a3b8;
+  font-size: 13px;
+}
+
+.value {
+  font-size: 38px;
+  font-weight: bold;
+  color: #38bdf8;
+}
+
+.setpoint {
+  color: #fbbf24;
+}
+
+.status {
+  font-weight: bold;
+  color: #f87171;
+  margin-bottom: 10px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+input {
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  font-size: 18px;
+  background: #0b1525;
+  color: white;
+  border: 1px solid #475569;
+  border-radius: 8px;
+}
+
+button {
+  padding: 15px;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.blue {
+  background: #0369a1;
+}
+
+.green {
+  background: #15803d;
+}
+
+.red {
+  background: #b91c1c;
+}
+
+.mode {
+  background: #334155;
+}
+
+.active {
+  background: #0369a1;
+  outline: 2px solid #38bdf8;
+}
+
+.full {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.set-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+  align-items: center;
+}
+
+.set-row input {
+  flex: 1;
+}
+
+.led {
+  width: 55px;
+  height: 55px;
+  border-radius: 50%;
+  margin: 15px auto;
+  background: #334155;
+  border: 3px solid #64748b;
+}
+
+.led-on {
+  background: #22c55e;
+  border-color: #86efac;
+  box-shadow: 0 0 25px #22c55e;
+}
+
+.center {
+  text-align: center;
+}
+
+#ledState {
+  font-size: 26px;
+  font-weight: bold;
+}
+
+#alarmState {
+  font-size: 22px;
+  font-weight: bold;
+  margin: 15px 0;
+}
+
+#lastUpdate,
+#message {
+  color: #94a3b8;
+  font-size: 13px;
   text-align: center;
 }
 
 svg {
   width: 100%;
   display: block;
-}
-
-.buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
-}
-
-button {
-  border: none;
-  border-radius: 10px;
-  padding: 18px;
-  color: white;
-  font-size: 18px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.start {
-  background: #15803d;
-}
-
-.stop {
-  background: #b91c1c;
-}
-
-.connect {
-  background: #0369a1;
-  width: 100%;
-  margin-top: 10px;
-}
-
-input {
-  width: 100%;
-  padding: 14px;
-  border: 1px solid #475569;
-  background: #0b1525;
-  color: white;
-  border-radius: 8px;
-  font-size: 16px;
-}
-
-#ledState {
-  font-size: 24px;
-  font-weight: bold;
-  text-align: center;
-  margin: 20px;
-}
-
-#lastUpdate {
-  text-align: center;
-  color: #94a3b8;
-  font-size: 13px;
 }
 
 </style>
@@ -147,232 +190,355 @@ input {
 
 <div class="container">
 
-  <div class="header">
-    <h1>MINI SCADA</h1>
-    <div class="subtitle">
-      STATION 01 | IoT Monitoring System
-    </div>
+<h1>MINI SCADA</h1>
+
+<div class="subtitle">
+  STATION 01 | VOLTAGE COMPARATOR
+</div>
+
+<!-- MQTT CONNECTION -->
+
+<div class="card">
+
+  <div id="mqttStatus" class="status">
+    MQTT: DISCONNECTED
   </div>
 
-  <!-- MQTT CONNECTION -->
-
-  <div class="card">
-
-    <div id="mqttStatus" class="status">
-      MQTT: DISCONNECTED
-    </div>
-
-    <div id="deviceStatus" class="status">
-      ESP32: UNKNOWN
-    </div>
-
-    <input
-      type="password"
-      id="password"
-      placeholder="Enter MQTT Password"
-      autocomplete="off">
-
-    <button class="connect"
-      id="connectBtn"
-      onclick="connectMQTT()">
-      CONNECT MQTT
-    </button>
-
+  <div id="deviceStatus" class="status">
+    ESP32: OFFLINE
   </div>
 
-  <!-- VOLTAGE METER -->
+  <input
+    type="password"
+    id="password"
+    placeholder="MQTT Password"
+    autocomplete="off">
+
+  <button
+    class="blue full"
+    id="connectBtn"
+    onclick="connectMQTT()">
+    CONNECT MQTT
+  </button>
+
+</div>
+
+<!-- ACTUAL VOLTAGE AND SETPOINT -->
+
+<div class="grid">
 
   <div class="card">
 
     <div class="label">
-      DC VOLTAGE MONITOR
+      ACTUAL VOLTAGE
     </div>
 
-    <svg viewBox="0 0 320 180">
-
-      <!-- Gauge Background -->
-
-      <path
-        d="M40 150 A120 120 0 0 1 280 150"
-        fill="none"
-        stroke="#334155"
-        stroke-width="15"
-        stroke-linecap="round"/>
-
-      <!-- Gauge Progress -->
-
-      <path
-        id="gauge"
-        d="M40 150 A120 120 0 0 1 280 150"
-        fill="none"
-        stroke="#38bdf8"
-        stroke-width="15"
-        stroke-linecap="round"
-        pathLength="100"
-        stroke-dasharray="0 100"/>
-
-      <!-- Scale -->
-
-      <g id="scale"></g>
-
-      <!-- Needle -->
-
-      <line
-        id="needle"
-        x1="160"
-        y1="150"
-        x2="75"
-        y2="150"
-        stroke="white"
-        stroke-width="4"
-        stroke-linecap="round"
-        opacity="0"/>
-
-      <circle
-        cx="160"
-        cy="150"
-        r="7"
-        fill="#38bdf8"/>
-
-    </svg>
-
-    <div class="voltage">
-      <span id="voltage">--.--</span>
-      <span class="unit">V</span>
-    </div>
-
-    <div class="label">
-      Measurement Range: 0 - 12 V DC
-    </div>
-
-    <p id="lastUpdate">
-      Waiting for data...
-    </p>
-
-  </div>
-
-  <!-- REALTIME GRAPH -->
-
-  <div class="card">
-
-    <h3>VOLTAGE TREND</h3>
-
-    <svg viewBox="0 0 340 180">
-
-      <g stroke="#334155"
-         stroke-width="1"
-         stroke-dasharray="4 4">
-
-        <line x1="30" y1="10"
-              x2="330" y2="10"/>
-
-        <line x1="30" y1="50"
-              x2="330" y2="50"/>
-
-        <line x1="30" y1="90"
-              x2="330" y2="90"/>
-
-        <line x1="30" y1="130"
-              x2="330" y2="130"/>
-
-        <line x1="30" y1="170"
-              x2="330" y2="170"/>
-
-      </g>
-
-      <g fill="#94a3b8" font-size="10">
-
-        <text x="2" y="14">12V</text>
-        <text x="8" y="54">9V</text>
-        <text x="8" y="94">6V</text>
-        <text x="8" y="134">3V</text>
-        <text x="8" y="174">0V</text>
-
-      </g>
-
-      <polyline
-        id="graph"
-        fill="none"
-        stroke="#38bdf8"
-        stroke-width="2.5"
-        stroke-linejoin="round"
-        points=""/>
-
-    </svg>
-
-    <div class="label">
-      Last 60 Samples
+    <div class="value">
+      <span id="voltage">--.--</span> V
     </div>
 
   </div>
 
-  <!-- LED CONTROL -->
-
   <div class="card">
 
-    <h3>LED CONTROL</h3>
-
-    <div id="ledState">UNKNOWN</div>
-
-    <div class="buttons">
-
-      <button
-        id="startBtn"
-        class="start"
-        onclick="controlLED('1')"
-        disabled>
-        START
-      </button>
-
-      <button
-        id="stopBtn"
-        class="stop"
-        onclick="controlLED('0')"
-        disabled>
-        STOP
-      </button>
-
+    <div class="label">
+      SETPOINT
     </div>
 
-    <p id="commandStatus" class="label"></p>
+    <div class="value setpoint">
+      <span id="setpoint">--.--</span> V
+    </div>
 
   </div>
 
 </div>
 
+<!-- VOLTAGE GAUGE -->
+
+<div class="card">
+
+  <div class="center label">
+    DC VOLTAGE METER
+  </div>
+
+  <svg viewBox="0 0 320 180">
+
+    <path
+      d="M40 150 A120 120 0 0 1 280 150"
+      fill="none"
+      stroke="#334155"
+      stroke-width="15"
+      stroke-linecap="round"/>
+
+    <path
+      id="gauge"
+      d="M40 150 A120 120 0 0 1 280 150"
+      fill="none"
+      stroke="#38bdf8"
+      stroke-width="15"
+      stroke-linecap="round"
+      pathLength="100"
+      stroke-dasharray="0 100"
+      opacity="0"/>
+
+    <g id="scale"></g>
+
+    <line
+      id="spMarker"
+      stroke="#fbbf24"
+      stroke-width="4"
+      stroke-linecap="round"
+      opacity="0"/>
+
+    <line
+      id="needle"
+      x1="160"
+      y1="150"
+      x2="75"
+      y2="150"
+      stroke="white"
+      stroke-width="4"
+      stroke-linecap="round"
+      opacity="0"/>
+
+    <circle
+      cx="160"
+      cy="150"
+      r="7"
+      fill="#38bdf8"/>
+
+  </svg>
+
+  <div id="lastUpdate">
+    Waiting for data...
+  </div>
+
+</div>
+
+<!-- SETPOINT INPUT -->
+
+<div class="card">
+
+  <h3>VOLTAGE SETPOINT</h3>
+
+  <div class="label">
+    Enter voltage: 0.00 - 12.00 V
+  </div>
+
+  <div class="set-row">
+
+    <input
+      type="number"
+      id="setpointInput"
+      min="0"
+      max="12"
+      step="0.01"
+      inputmode="decimal"
+      placeholder="5.00"
+      oninput="refreshControls()"
+      onkeydown="if(event.key==='Enter') setVoltage()">
+
+    <span>V</span>
+
+    <button
+      class="blue"
+      id="setBtn"
+      onclick="setVoltage()"
+      disabled>
+      SET
+    </button>
+
+  </div>
+
+</div>
+
+<!-- MODE -->
+
+<div class="card">
+
+  <h3>CONTROL MODE</h3>
+
+  <div class="grid">
+
+    <button
+      class="mode"
+      id="autoBtn"
+      onclick="setMode('auto')"
+      disabled>
+      AUTO
+    </button>
+
+    <button
+      class="mode"
+      id="manualBtn"
+      onclick="setMode('manual')"
+      disabled>
+      MANUAL
+    </button>
+
+  </div>
+
+  <div class="center">
+
+    <p>
+      Current Mode:
+      <strong id="modeText">UNKNOWN</strong>
+    </p>
+
+    <div id="alarmState">
+      WAITING FOR DATA
+    </div>
+
+    <div id="comparison" class="label">
+      -- V
+    </div>
+
+  </div>
+
+</div>
+
+<!-- LED CONTROL -->
+
+<div class="card center">
+
+  <h3>LED OUTPUT - GPIO23</h3>
+
+  <div id="ledLamp" class="led"></div>
+
+  <div id="ledState">UNKNOWN</div>
+
+  <br>
+
+  <div class="grid">
+
+    <button
+      id="startBtn"
+      class="green"
+      onclick="controlLED('1')"
+      disabled>
+      START
+    </button>
+
+    <button
+      id="stopBtn"
+      class="red"
+      onclick="controlLED('0')"
+      disabled>
+      STOP
+    </button>
+
+  </div>
+
+  <p id="message"></p>
+
+</div>
+
+<!-- VOLTAGE GRAPH -->
+
+<div class="card">
+
+  <h3>REALTIME VOLTAGE TREND</h3>
+
+  <svg viewBox="0 0 340 180">
+
+    <g stroke="#334155"
+       stroke-dasharray="4 4">
+
+      <line x1="30" y1="10" x2="330" y2="10"/>
+      <line x1="30" y1="50" x2="330" y2="50"/>
+      <line x1="30" y1="90" x2="330" y2="90"/>
+      <line x1="30" y1="130" x2="330" y2="130"/>
+      <line x1="30" y1="170" x2="330" y2="170"/>
+
+    </g>
+
+    <g fill="#94a3b8" font-size="10">
+
+      <text x="2" y="14">12V</text>
+      <text x="8" y="54">9V</text>
+      <text x="8" y="94">6V</text>
+      <text x="8" y="134">3V</text>
+      <text x="8" y="174">0V</text>
+
+    </g>
+
+    <line
+      id="spLine"
+      x1="30"
+      x2="330"
+      y1="170"
+      y2="170"
+      stroke="#fbbf24"
+      stroke-width="2"
+      stroke-dasharray="6 4"
+      opacity="0"/>
+
+    <polyline
+      id="graph"
+      fill="none"
+      stroke="#38bdf8"
+      stroke-width="2.5"
+      points=""/>
+
+  </svg>
+
+  <div class="center label">
+    Last 60 Samples |
+    Blue: Voltage | Yellow: Setpoint
+  </div>
+
+</div>
+
+</div>
+
 <script>
 
-// ================= MQTT SETTINGS =================
+// ============== MQTT SETTINGS ==============
 
 const broker =
   "wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt";
 
 const username = "esp32_led";
 
-// ================= MQTT TOPICS =================
+// ============== TOPICS ==============
 
 const voltageTopic = "station01/voltage";
-const commandTopic = "station01/led";
-const stateTopic = "station01/led/state";
+
+const ledSet = "station01/led";
+const ledStateTopic = "station01/led/state";
+
+const spSet = "station01/setpoint/set";
+const spState = "station01/setpoint/state";
+
+const modeSet = "station01/mode/set";
+const modeState = "station01/mode/state";
+
 const statusTopic = "station01/status";
+
+// ============== VARIABLES ==============
 
 let client = null;
 
-let voltageHistory = [];
+let voltage = null;
+let setpoint = null;
+let mode = null;
+let led = null;
+
 let lastReceived = 0;
-let deviceOnline = false;
+
+let history = [];
 
 const $ = id => document.getElementById(id);
 
-// ================= GAUGE SCALE =================
+// ============== CREATE GAUGE SCALE ==============
 
 function createScale() {
 
-  let scale = "";
+  let content = "";
 
-  for (let i = 0; i <= 12; i++) {
+  for(let i = 0; i <= 12; i++) {
 
-    const angle = Math.PI + (i / 12) * Math.PI;
+    const angle = Math.PI + i / 12 * Math.PI;
 
     const x1 = 160 + 100 * Math.cos(angle);
     const y1 = 150 + 100 * Math.sin(angle);
@@ -380,7 +546,7 @@ function createScale() {
     const x2 = 160 + 108 * Math.cos(angle);
     const y2 = 150 + 108 * Math.sin(angle);
 
-    scale += `
+    content += `
       <line
         x1="${x1}" y1="${y1}"
         x2="${x2}" y2="${y2}"
@@ -388,102 +554,121 @@ function createScale() {
         stroke-width="2"/>
     `;
 
-    if (i % 3 === 0) {
+    if(i % 3 === 0) {
 
-      const tx = 160 + 85 * Math.cos(angle);
-      const ty = 154 + 85 * Math.sin(angle);
+      const x = 160 + 85 * Math.cos(angle);
+      const y = 154 + 85 * Math.sin(angle);
 
-      scale += `
+      content += `
         <text
-          x="${tx}" y="${ty}"
-          text-anchor="middle"
+          x="${x}" y="${y}"
           fill="#94a3b8"
-          font-size="12">${i}</text>
+          font-size="12"
+          text-anchor="middle">${i}</text>
       `;
     }
   }
 
-  $("scale").innerHTML = scale;
+  $("scale").innerHTML = content;
 }
 
 createScale();
 
-// ================= STATUS =================
+// ============== CHECK CONNECTION ==============
 
-function setStatus(id, text, online) {
+function online() {
 
-  $(id).textContent = text;
-
-  $(id).className =
-    online ? "status online" : "status";
-}
-
-function refreshButtons() {
-
-  const fresh =
-    Date.now() - lastReceived < 5000;
-
-  const ready =
+  return Boolean(
     client &&
     client.connected &&
-    deviceOnline &&
-    fresh;
-
-  $("startBtn").disabled = !ready;
-  $("stopBtn").disabled = !ready;
+    lastReceived > 0 &&
+    Date.now() - lastReceived < 5000
+  );
 }
 
-function invalidateData() {
+function validSetpoint() {
+
+  const input = $("setpointInput");
+
+  const value = Number(input.value);
+
+  return input.value.trim() !== "" &&
+         input.checkValidity() &&
+         Number.isFinite(value) &&
+         value >= 0 &&
+         value <= 12;
+}
+
+function refreshControls() {
+
+  const ready = online();
+
+  $("setBtn").disabled =
+    !ready || !validSetpoint();
+
+  $("autoBtn").disabled = !ready;
+
+  $("manualBtn").disabled = !ready;
+
+  $("startBtn").disabled =
+    !ready || mode !== "manual";
+
+  $("stopBtn").disabled =
+    !ready || mode !== "manual";
+}
+
+// ============== RESET LIVE DATA ==============
+
+function resetData() {
+
+  voltage = null;
+  setpoint = null;
+  mode = null;
+  led = null;
 
   lastReceived = 0;
 
-  $("voltage").textContent = "--.--";
+  history = [];
 
-  $("needle").setAttribute("opacity", "0");
+  $("graph").setAttribute("points", "");
 
-  $("gauge").setAttribute(
-    "stroke-dasharray", "0 100"
-  );
-
-  $("ledState").textContent = "UNKNOWN";
-  $("ledState").style.color = "#94a3b8";
-
-  $("lastUpdate").textContent =
-    "Waiting for live data...";
-
-  refreshButtons();
+  render();
 }
 
-// ================= CONNECT MQTT =================
+// ============== CONNECT MQTT ==============
 
 function connectMQTT() {
 
   const password = $("password").value;
 
-  if (!password) {
-    alert("Please enter MQTT password");
+  if(!password) {
+
+    alert("Enter MQTT password");
     return;
   }
 
-  if (typeof mqtt === "undefined") {
+  if(typeof mqtt === "undefined") {
+
     alert("MQTT library failed to load");
     return;
   }
 
-  if (client) {
-    client.end(true);
+  const oldClient = client;
+
+  client = null;
+
+  if(oldClient) {
+    oldClient.end(true);
   }
 
-  deviceOnline = false;
-  invalidateData();
+  resetData();
+
+  $("mqttStatus").textContent =
+    "MQTT: CONNECTING...";
+
+  $("mqttStatus").style.color = "#fbbf24";
 
   $("connectBtn").disabled = true;
-
-  setStatus(
-    "mqttStatus",
-    "MQTT: CONNECTING...",
-    false
-  );
 
   client = mqtt.connect(broker, {
 
@@ -499,179 +684,226 @@ function connectMQTT() {
 
     reconnectPeriod: 3000,
     connectTimeout: 10000,
-    keepalive: 30
+    keepalive: 30,
+
+    queueQoSZero: false
   });
 
   $("password").value = "";
 
-  const currentClient = client;
+  const current = client;
 
   client.on("connect", function() {
 
-    if (client !== currentClient) return;
+    if(client !== current) return;
 
-    setStatus(
-      "mqttStatus",
-      "MQTT: CONNECTED",
-      true
-    );
+    $("mqttStatus").textContent =
+      "MQTT: CONNECTED";
+
+    $("mqttStatus").style.color = "#4ade80";
 
     $("connectBtn").disabled = false;
 
     client.subscribe(
-      [voltageTopic, stateTopic, statusTopic],
-      { qos: 0 },
-      function(error) {
+      [
+        voltageTopic,
+        ledStateTopic,
+        spState,
+        modeState,
+        statusTopic
+      ],
+      {qos: 0},
+      function(error, granted) {
 
-        if (error) {
-          console.error(error);
-          $("lastUpdate").textContent =
-            "Subscription failed";
+        if(error ||
+           !granted ||
+           granted.some(x => x.qos >= 128)) {
+
+          $("message").textContent =
+            "Subscription failed. Check EMQX permissions.";
         }
       }
     );
-
   });
 
-  // RECEIVE DATA
+  // ============== RECEIVE DATA ==============
 
-  client.on("message", function(topic, payload, packet) {
+  client.on("message", function(
+    topic, payload, packet
+  ) {
 
-    if (client !== currentClient) return;
+    if(client !== current) return;
 
     const message = payload.toString().trim();
 
-    // VOLTAGE
+    if(topic === voltageTopic) {
 
-    if (topic === voltageTopic) {
+      if(packet.retain || message === "") return;
 
-      // Do not accept old retained measurements
-      if (packet.retain || message === "") return;
+      const value = Number(message);
 
-      const voltage = Number(message);
+      if(!Number.isFinite(value)) return;
 
-      if (!Number.isFinite(voltage)) return;
-
+      voltage = value;
       lastReceived = Date.now();
 
-      deviceOnline = true;
-
-      setStatus(
-        "deviceStatus",
-        "ESP32: ONLINE",
-        true
-      );
-
-      updateVoltage(voltage);
-      updateGraph(voltage);
-
-      refreshButtons();
+      updateGraph();
     }
 
-    // LED STATE
+    else if(topic === spState) {
 
-    if (topic === stateTopic) {
+      const value = Number(message);
 
-      if (message === "1") {
+      if(message !== "" &&
+         Number.isFinite(value) &&
+         value >= 0 &&
+         value <= 12) {
 
-        $("ledState").textContent = "RUNNING";
-        $("ledState").style.color = "#4ade80";
-
-      } else if (message === "0") {
-
-        $("ledState").textContent = "STOPPED";
-        $("ledState").style.color = "#f87171";
+        setpoint = value;
       }
     }
 
-    // DEVICE STATUS
+    else if(topic === modeState) {
 
-    if (topic === statusTopic) {
+      if(message === "auto" ||
+         message === "manual") {
 
-      if (message === "offline") {
-
-        deviceOnline = false;
-
-        setStatus(
-          "deviceStatus",
-          "ESP32: OFFLINE",
-          false
-        );
-
-        invalidateData();
-
-      } else if (message === "online") {
-
-        setStatus(
-          "deviceStatus",
-          "ESP32: WAITING FOR DATA",
-          false
-        );
+        mode = message;
       }
     }
+
+    else if(topic === ledStateTopic) {
+
+      if(message === "1" || message === "0") {
+
+        led = message === "1";
+      }
+    }
+
+    else if(topic === statusTopic) {
+
+      if(message === "offline") {
+
+        resetData();
+      }
+    }
+
+    render();
   });
 
-  // CONNECTION LOST
+  // ============== CONNECTION LOST ==============
 
   client.on("close", function() {
 
-    if (client !== currentClient) return;
+    if(client !== current) return;
 
-    deviceOnline = false;
+    $("mqttStatus").textContent =
+      "MQTT: DISCONNECTED";
 
-    setStatus(
-      "mqttStatus",
-      "MQTT: DISCONNECTED",
-      false
-    );
-
-    setStatus(
-      "deviceStatus",
-      "ESP32: UNKNOWN",
-      false
-    );
-
-    invalidateData();
+    $("mqttStatus").style.color = "#f87171";
 
     $("connectBtn").disabled = false;
+
+    resetData();
   });
 
   client.on("reconnect", function() {
 
-    if (client !== currentClient) return;
+    if(client !== current) return;
 
-    setStatus(
-      "mqttStatus",
-      "MQTT: RECONNECTING...",
-      false
-    );
+    $("mqttStatus").textContent =
+      "MQTT: RECONNECTING...";
+
+    $("mqttStatus").style.color = "#fbbf24";
   });
 
   client.on("error", function(error) {
 
-    if (client !== currentClient) return;
+    if(client !== current) return;
 
-    console.log(error);
+    console.error(error);
+
+    $("mqttStatus").textContent =
+      "MQTT: CONNECTION ERROR";
+
+    $("mqttStatus").style.color = "#f87171";
 
     $("connectBtn").disabled = false;
-
-    setStatus(
-      "mqttStatus",
-      "MQTT: CONNECTION ERROR",
-      false
-    );
   });
 }
 
-// ================= UPDATE VOLTAGE =================
+// ============== PUBLISH COMMAND ==============
 
-function updateVoltage(voltage) {
+function sendCommand(topic, value) {
 
-  $("voltage").textContent =
-    voltage.toFixed(2);
+  if(!online()) {
+
+    alert("ESP32 is offline");
+    return;
+  }
+
+  $("message").textContent =
+    "Sending command...";
+
+  client.publish(
+    topic,
+    String(value),
+    {
+      qos: 1,
+      retain: false
+    },
+    function(error) {
+
+      $("message").textContent =
+        error
+        ? "Command failed"
+        : "Sent - check reported state";
+    }
+  );
+}
+
+// ============== SETPOINT ==============
+
+function setVoltage() {
+
+  if(!validSetpoint()) {
+
+    alert("Enter voltage between 0 and 12 V");
+    return;
+  }
+
+  const value =
+    Number($("setpointInput").value);
+
+  sendCommand(spSet, value.toFixed(2));
+}
+
+// ============== CONTROL MODE ==============
+
+function setMode(value) {
+
+  sendCommand(modeSet, value);
+}
+
+// ============== LED CONTROL ==============
+
+function controlLED(value) {
+
+  if(mode !== "manual") {
+
+    alert("Select MANUAL mode first");
+    return;
+  }
+
+  sendCommand(ledSet, value);
+}
+
+// ============== UPDATE GAUGE ==============
+
+function updateGauge(value, sp) {
 
   const limited =
-    Math.max(0, Math.min(12, voltage));
+    Math.max(0, Math.min(12, value));
 
   const percent = limited / 12 * 100;
 
@@ -680,115 +912,210 @@ function updateVoltage(voltage) {
     `${percent} 100`
   );
 
+  $("gauge").setAttribute("opacity", "1");
+
   const angle =
-    Math.PI + (limited / 12) * Math.PI;
+    Math.PI + limited / 12 * Math.PI;
 
-  const x = 160 + 85 * Math.cos(angle);
-  const y = 150 + 85 * Math.sin(angle);
+  $("needle").setAttribute(
+    "x2", 160 + 85 * Math.cos(angle)
+  );
 
-  $("needle").setAttribute("x2", x);
-  $("needle").setAttribute("y2", y);
+  $("needle").setAttribute(
+    "y2", 150 + 85 * Math.sin(angle)
+  );
+
   $("needle").setAttribute("opacity", "1");
 
-  $("lastUpdate").textContent =
-    "Last update: " +
-    new Date().toLocaleTimeString();
+  if(sp !== null) {
 
-  $("voltage").style.color =
-    voltage > 12 ? "#f87171" : "#38bdf8";
+    const a = Math.PI + sp / 12 * Math.PI;
+
+    $("spMarker").setAttribute(
+      "x1", 160 + 110 * Math.cos(a)
+    );
+
+    $("spMarker").setAttribute(
+      "y1", 150 + 110 * Math.sin(a)
+    );
+
+    $("spMarker").setAttribute(
+      "x2", 160 + 130 * Math.cos(a)
+    );
+
+    $("spMarker").setAttribute(
+      "y2", 150 + 130 * Math.sin(a)
+    );
+
+    $("spMarker").setAttribute("opacity", "1");
+  }
 }
 
-// ================= REALTIME GRAPH =================
+// ============== GRAPH ==============
 
-function updateGraph(voltage) {
+function updateGraph() {
 
-  voltageHistory.push(voltage);
+  history.push(voltage);
 
-  if (voltageHistory.length > 60) {
-    voltageHistory.shift();
+  if(history.length > 60) {
+    history.shift();
   }
 
-  const points = voltageHistory.map(
-    (value, index) => {
+  const points = history.map((value, i) => {
 
-      const x = 30 + (index / 59) * 300;
+    const x = 30 + i / 59 * 300;
 
-      const limited =
-        Math.max(0, Math.min(12, value));
+    const limited =
+      Math.max(0, Math.min(12, value));
 
-      const y = 170 - (limited / 12) * 160;
+    const y = 170 - limited / 12 * 160;
 
-      return `${x},${y}`;
-    }
-  );
+    return `${x},${y}`;
+  });
 
   $("graph").setAttribute(
-    "points",
-    points.join(" ")
+    "points", points.join(" ")
   );
 }
 
-// ================= LED CONTROL =================
+// ============== DISPLAY ==============
 
-function controlLED(value) {
+function render() {
 
-  if (!client ||
-      !client.connected ||
-      !deviceOnline ||
-      Date.now() - lastReceived >= 5000) {
+  const ready = online();
 
-    alert("ESP32 is not online");
-    return;
+  $("deviceStatus").textContent =
+    ready ? "ESP32: ONLINE" : "ESP32: OFFLINE / NO DATA";
+
+  $("deviceStatus").style.color =
+    ready ? "#4ade80" : "#f87171";
+
+  $("voltage").textContent =
+    ready && voltage !== null
+    ? voltage.toFixed(2)
+    : "--.--";
+
+  $("setpoint").textContent =
+    ready && setpoint !== null
+    ? setpoint.toFixed(2)
+    : "--.--";
+
+  $("modeText").textContent =
+    ready && mode
+    ? mode.toUpperCase()
+    : "UNKNOWN";
+
+  $("autoBtn").className =
+    ready && mode === "auto"
+    ? "mode active"
+    : "mode";
+
+  $("manualBtn").className =
+    ready && mode === "manual"
+    ? "mode active"
+    : "mode";
+
+  // LED status reported by ESP32
+
+  $("ledLamp").className =
+    ready && led === true
+    ? "led led-on"
+    : "led";
+
+  $("ledState").textContent =
+    !ready || led === null
+    ? "UNKNOWN"
+    : led ? "ON" : "OFF";
+
+  $("ledState").style.color =
+    ready && led === true
+    ? "#4ade80"
+    : "#94a3b8";
+
+  // VOLTAGE COMPARISON
+
+  if(ready &&
+     voltage !== null &&
+     setpoint !== null) {
+
+    const high = voltage > setpoint;
+
+    $("alarmState").textContent =
+      high ? "OVERVOLTAGE" : "NORMAL";
+
+    $("alarmState").style.color =
+      high ? "#f87171" : "#4ade80";
+
+    $("comparison").textContent =
+      voltage.toFixed(2) +
+      (high ? " > " : " <= ") +
+      setpoint.toFixed(2) + " V";
+  }
+  else {
+
+    $("alarmState").textContent =
+      "WAITING FOR DATA";
+
+    $("alarmState").style.color =
+      "#94a3b8";
+
+    $("comparison").textContent = "-- V";
   }
 
-  $("commandStatus").textContent =
-    "Sending command...";
+  // UPDATE GAUGE
 
-  client.publish(
+  if(ready && voltage !== null) {
 
-    commandTopic,
+    updateGauge(voltage, setpoint);
 
-    value,
+    $("lastUpdate").textContent =
+      "Last update: " +
+      new Date(lastReceived).toLocaleTimeString();
+  }
+  else {
 
-    {
-      qos: 1,
-      retain: false
-    },
+    $("needle").setAttribute("opacity", "0");
+    $("gauge").setAttribute("opacity", "0");
+    $("spMarker").setAttribute("opacity", "0");
 
-    function(error) {
+    $("lastUpdate").textContent =
+      "Waiting for live data...";
+  }
 
-      $("commandStatus").textContent =
-        error
-          ? "Command failed"
-          : "Command sent to broker";
-    }
-  );
+  // SETPOINT LINE ON GRAPH
+
+  if(ready && setpoint !== null) {
+
+    const y = 170 - setpoint / 12 * 160;
+
+    $("spLine").setAttribute("y1", y);
+    $("spLine").setAttribute("y2", y);
+
+    $("spLine").setAttribute("opacity", "1");
+  }
+  else {
+
+    $("spLine").setAttribute("opacity", "0");
+  }
+
+  refreshControls();
 }
 
-// ================= DATA TIMEOUT =================
+// ============== DATA TIMEOUT ==============
 
 setInterval(function() {
 
-  if (lastReceived > 0 &&
-      Date.now() - lastReceived >= 5000) {
+  if(lastReceived > 0 &&
+     Date.now() - lastReceived >= 5000) {
 
-    deviceOnline = false;
-
-    setStatus(
-      "deviceStatus",
-      "ESP32: NO LIVE DATA",
-      false
-    );
-
-    invalidateData();
-
-    $("lastUpdate").textContent =
-      "No voltage data received";
+    resetData();
   }
 
-  refreshButtons();
+  render();
 
-}, 1000);
+}, 250);
+
+render();
 
 </script>
 
