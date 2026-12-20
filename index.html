@@ -1,36 +1,37 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+
 <meta charset="UTF-8">
+
 <meta name="viewport"
 content="width=device-width, initial-scale=1.0">
 
-<title>ESP32 Motor Control</title>
-
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
+<title>ESP32 MINI SCADA</title>
 
 <style>
+
 * {
   box-sizing: border-box;
 }
 
 body {
-  margin: 0;
   background: #080f1d;
   color: white;
   font-family: Arial, sans-serif;
   text-align: center;
+  margin: 0;
 }
 
 .container {
-  max-width: 500px;
+  max-width: 480px;
   margin: auto;
   padding: 20px;
 }
 
 .card {
   background: #142137;
-  border: 1px solid #293b55;
+  border: 1px solid #334155;
   border-radius: 20px;
   padding: 20px;
   margin-bottom: 20px;
@@ -38,83 +39,87 @@ body {
 
 h1 {
   color: #38bdf8;
-  font-size: 25px;
 }
 
 h3 {
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 button {
+  padding: 18px;
+  margin: 8px;
   border: none;
   border-radius: 15px;
-  padding: 16px;
-  font-size: 18px;
   font-weight: bold;
-  cursor: pointer;
+  font-size: 22px;
   color: white;
-  margin: 6px;
+  cursor: pointer;
   touch-action: none;
   user-select: none;
 }
 
 button:disabled {
   opacity: 0.4;
-}
-
-input {
-  width: 100%;
-  background: #080f1d;
-  border: 1px solid #475569;
-  border-radius: 10px;
-  padding: 15px;
-  color: white;
-  font-size: 16px;
-  margin-bottom: 10px;
+  cursor: not-allowed;
 }
 
 .connect {
   background: #0284c7;
-  width: 95%;
+  width: 90%;
 }
 
 .key {
-  width: 130px;
-  height: 100px;
   background: #334155;
-  font-size: 32px;
+  width: 160px;
+  height: 100px;
 }
 
 .active {
   background: #16a34a;
-  box-shadow: 0 0 25px #16a34a;
+  box-shadow: 0 0 20px #16a34a;
 }
 
 .stop {
   background: #dc2626;
-  width: 130px;
-  height: 65px;
+  width: 160px;
 }
 
 .status {
-  font-size: 24px;
-  font-weight: bold;
   color: #facc15;
-  margin: 20px;
+  font-size: 23px;
+  font-weight: bold;
+  margin: 15px;
 }
 
-.online {
-  color: #22c55e;
+#rotor {
+  font-size: 75px;
+  display: inline-block;
+  color: #38bdf8;
 }
 
-.offline {
-  color: #ef4444;
-}
-
-.description {
+#message {
   color: #94a3b8;
-  font-size: 14px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
 }
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.forward {
+  animation: spin 1s linear infinite;
+}
+
+.reverse {
+  animation: spin 1s linear infinite reverse;
+}
+
 </style>
 </head>
 
@@ -122,77 +127,74 @@ input {
 
 <div class="container">
 
-<h1>ESP32 MOTOR CONTROL</h1>
-<p>TB6612FNG MOTOR DRIVER</p>
+<h1>ESP32 MINI SCADA</h1>
 
 <div class="card">
 
-<h3>EMQX CLOUD MONITOR</h3>
+<h3>WEMOS D1 R32</h3>
 
-<div id="cloudStatus" class="offline">
-OFFLINE
+<div id="usb" class="status">
+USB OFFLINE
 </div>
 
-<br>
-
-<input
-type="password"
-id="password"
-placeholder="กรอกรหัส MQTT">
-
-<button class="connect"
-id="mqttButton"
-onclick="connectMQTT()">
-CONNECT MQTT
+<button class="connect" id="connect">
+CONNECT USB
 </button>
 
-<h3>MOTOR COMMAND</h3>
+<h3>ESP32 38 PIN</h3>
 
-<div id="motorStatus" class="status">
+<div class="status" id="device">
 WAITING
 </div>
 
-<p class="description">
-สถานะคำสั่งจาก ESP32
+<p id="message">
+กรุณาเชื่อมต่อ Wemos ผ่าน USB
 </p>
 
 </div>
 
 <div class="card">
 
-<h3>USB MOTOR CONTROL</h3>
+<h3>MOTOR CONTROL</h3>
 
-<button class="connect"
-id="usbButton"
-onclick="connectUSB()">
-CONNECT ESP32 USB
-</button>
+<div id="rotor">⚙</div>
 
-<div id="usbStatus" class="status">
-DISCONNECTED
+<div class="status" id="state">
+NO DATA
 </div>
 
 <button class="key" id="W" disabled>
 W ▲
 </button>
 
-<p>เดินหน้า</p>
+<br>
 
-<button class="stop" id="stopButton">
+<button class="stop" id="stop" disabled>
 STOP
 </button>
 
-<p>หยุด</p>
+<br>
 
 <button class="key" id="S" disabled>
 S ▼
 </button>
 
-<p>ถอยหลัง</p>
+<p>W = เดินหน้า</p>
+<p>S = ถอยหลัง</p>
+<p>SPACE = หยุด</p>
+<p>กดค้างเพื่อหมุน ปล่อยเพื่อหยุด</p>
 
-<p class="description">
-กดค้างเพื่อหมุน ปล่อยเพื่อหยุด
-</p>
+</div>
+
+<div class="card">
+
+<h3>SYSTEM INFORMATION</h3>
+
+<p>Communication : MQTT Cloud</p>
+<p>USB Baud Rate : 115200</p>
+<p>Motor Driver : TB6612FNG</p>
+<p>PWM Setting : 180 / 255</p>
+<p>Command Timeout : 500 ms</p>
 
 </div>
 
@@ -200,318 +202,663 @@ S ▼
 
 <script>
 
-let client;
-let writer;
-let direction = "X";
-let lastMessage = 0;
-let sending = false;
-let ready = false;
-
-const broker =
-"wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt";
-
-const topic = "station01/bench/status";
-
 const el = id => document.getElementById(id);
 
-// MQTT สำหรับติดตามสถานะ
+const encoder = new TextEncoder();
 
-function connectMQTT() {
+let port = null;
+let reader = null;
+let writer = null;
 
-  const password = el("password").value;
+let token = "";
+let lastMessage = 0;
 
-  if (!password) {
-    alert("กรุณาใส่รหัส MQTT");
-    return;
-  }
+let held = "";
+let owner = null;
 
-  if (typeof mqtt === "undefined") {
-    alert("โหลด MQTT ไม่สำเร็จ");
-    return;
-  }
+let busy = false;
+let closing = false;
 
-  el("mqttButton").disabled = true;
-  el("cloudStatus").textContent = "CONNECTING...";
+// =====================================
+// ENABLE MOTOR BUTTONS
+// =====================================
 
-  client = mqtt.connect(broker, {
-    username: "esp32_led",
-    password: password,
-    clientId: "Monitor_" +
-      Math.random().toString(16).slice(2),
-    reconnectPeriod: 0,
-    connectTimeout: 10000
-  });
+function enableMotor(value) {
 
-  el("password").value = "";
+  el("W").disabled = !value;
 
-  client.on("connect", function() {
+  el("S").disabled = !value;
 
-    el("cloudStatus").textContent = "ONLINE";
-    el("cloudStatus").className = "online";
+}
 
-    client.subscribe(topic, function(err, granted) {
-      if (err || granted?.[0]?.qos === 128) {
-        el("motorStatus").textContent =
-          "SUBSCRIBE ERROR";
-      }
-    });
+// =====================================
+// SEND COMMAND TO WEMOS
+// =====================================
 
-  });
+function sendUSB(command) {
 
-  client.on("message", function(t, message) {
+  if (!writer) return;
 
-    if (t !== topic) return;
+  if (busy && command !== "X") return;
 
-    lastMessage = Date.now();
+  const currentWriter = writer;
 
-    const data = message.toString();
+  busy = true;
 
-    if (data === "W") {
-      el("motorStatus").textContent = "FORWARD";
-      el("motorStatus").style.color = "#22c55e";
+  return currentWriter.write(
+    encoder.encode(command + "\n")
+  )
+
+  .catch(function() {
+
+    if (writer === currentWriter && !closing) {
+
+      disconnectUSB("USB ERROR");
+
     }
 
-    else if (data === "S") {
-      el("motorStatus").textContent = "REVERSE";
-      el("motorStatus").style.color = "#38bdf8";
+  })
+
+  .finally(function() {
+
+    if (writer === currentWriter) {
+
+      busy = false;
+
     }
-
-    else if (data === "X") {
-      el("motorStatus").textContent = "STOP";
-      el("motorStatus").style.color = "#facc15";
-    }
-
-    else {
-      el("motorStatus").textContent = "OFFLINE";
-      el("motorStatus").style.color = "#ef4444";
-    }
-
-  });
-
-  client.on("error", function(error) {
-    console.log(error);
-    el("motorStatus").textContent = "MQTT ERROR";
-  });
-
-  client.on("close", function() {
-
-    el("cloudStatus").textContent = "OFFLINE";
-    el("cloudStatus").className = "offline";
-    el("mqttButton").disabled = false;
-    el("motorStatus").textContent = "NO DATA";
-    lastMessage = 0;
 
   });
 
 }
 
-setInterval(function() {
+// =====================================
+// STOP MOTOR
+// =====================================
 
-  if (lastMessage &&
-      Date.now() - lastMessage > 4000) {
+function stopMotor(force = false) {
 
-    el("motorStatus").textContent = "NO DATA";
-    el("motorStatus").style.color = "#ef4444";
+  const moving = !!held;
+
+  held = "";
+
+  owner = null;
+
+  el("W").classList.remove("active");
+
+  el("S").classList.remove("active");
+
+  if (moving || force) {
+
+    return sendUSB("X");
 
   }
 
-}, 500);
+}
 
-// เชื่อมต่อ USB
+// =====================================
+// DEVICE OFFLINE
+// =====================================
+
+function deviceOffline(message) {
+
+  stopMotor();
+
+  token = "";
+
+  enableMotor(false);
+
+  el("device").innerText = "OFFLINE";
+
+  el("device").style.color = "#ef4444";
+
+  el("state").innerText = "NO DATA";
+
+  el("state").style.color = "#facc15";
+
+  el("message").innerText = message;
+
+  el("rotor").className = "";
+
+}
+
+// =====================================
+// RECEIVE ESP32 STATUS
+// =====================================
+
+function processMessage(message) {
+
+  console.log(message);
+
+  const pattern =
+    /^[WSX]:[a-fA-F0-9]{8}:[a-fA-F0-9]{8}$/;
+
+  if (!pattern.test(message)) {
+
+    if (
+      message.startsWith("WAIT") ||
+      message.startsWith("MQTT ERROR") ||
+      message === "OFFLINE" ||
+      message === "CHECK SETTINGS"
+    ) {
+
+      deviceOffline(message);
+
+    }
+
+    return;
+
+  }
+
+  if (
+    token &&
+    (
+      token.slice(0, 9) !== message.slice(1, 10) ||
+      performance.now() - lastMessage >= 500
+    )
+  ) {
+
+    stopMotor();
+
+  }
+
+  token = message.slice(1);
+
+  lastMessage = performance.now();
+
+  enableMotor(true);
+
+  el("device").innerText = "ONLINE";
+
+  el("device").style.color = "#22c55e";
+
+  el("message").innerText =
+    "ESP32 CONNECTED VIA EMQX";
+
+  const state = message[0];
+
+  if (state === "W") {
+
+    el("state").innerText = "FORWARD";
+
+    el("state").style.color = "#22c55e";
+
+    el("rotor").className = "forward";
+
+  }
+
+  else if (state === "S") {
+
+    el("state").innerText = "REVERSE";
+
+    el("state").style.color = "#38bdf8";
+
+    el("rotor").className = "reverse";
+
+  }
+
+  else {
+
+    el("state").innerText = "STOP";
+
+    el("state").style.color = "#facc15";
+
+    el("rotor").className = "";
+
+  }
+
+}
+
+// =====================================
+// READ USB DATA
+// =====================================
+
+async function readUSB(currentReader) {
+
+  const decoder = new TextDecoder();
+
+  let buffer = "";
+
+  try {
+
+    while (!closing) {
+
+      const { value, done } =
+        await currentReader.read();
+
+      if (done || closing) break;
+
+      buffer += decoder.decode(
+        value,
+        { stream: true }
+      );
+
+      const lines = buffer.split("\n");
+
+      buffer = lines.pop();
+
+      if (buffer.length > 1024) {
+
+        buffer = "";
+
+      }
+
+      for (const line of lines) {
+
+        processMessage(line.trim());
+
+      }
+
+    }
+
+  }
+
+  catch (error) {
+
+    console.log(error);
+
+  }
+
+  finally {
+
+    currentReader.releaseLock();
+
+    if (reader === currentReader) {
+
+      reader = null;
+
+      if (!closing) {
+
+        disconnectUSB("USB DISCONNECTED");
+
+      }
+
+    }
+
+  }
+
+}
+
+// =====================================
+// CONNECT USB
+// =====================================
 
 async function connectUSB() {
 
   if (!navigator.serial) {
-    alert("กรุณาใช้ Chrome หรือ Edge บนคอมพิวเตอร์");
+
+    alert("กรุณาใช้ Google Chrome บนคอมพิวเตอร์");
+
     return;
+
   }
+
+  if (port) {
+
+    await disconnectUSB("USB DISCONNECTED");
+
+    return;
+
+  }
+
+  el("connect").disabled = true;
 
   try {
 
-    const port = await navigator.serial.requestPort();
+    port = await navigator.serial.requestPort();
 
     await port.open({
+
       baudRate: 115200
+
     });
 
     writer = port.writable.getWriter();
 
-    el("usbButton").disabled = true;
-    el("usbStatus").textContent = "INITIALIZING";
+    reader = port.readable.getReader();
 
-    port.addEventListener("disconnect", usbLost);
+    el("usb").innerText = "USB ONLINE";
 
-    setTimeout(function() {
+    el("usb").style.color = "#22c55e";
 
-      if (!writer) return;
+    el("connect").innerText = "DISCONNECT USB";
 
-      ready = true;
-      el("W").disabled = false;
-      el("S").disabled = false;
+    el("connect").disabled = false;
 
-      stopMotor();
+    el("stop").disabled = false;
 
-    }, 2000);
+    el("device").innerText = "WAITING";
 
-  } catch (error) {
+    el("device").style.color = "#facc15";
 
-    alert("เชื่อมต่อไม่ได้ กรุณาปิด Serial Monitor ก่อน");
+    el("message").innerText =
+      "กำลังรอข้อมูลจาก ESP32";
+
+    readUSB(reader);
+
+  }
+
+  catch (error) {
+
+    console.log(error);
+
+    await disconnectUSB(
+      error.name === "NotFoundError"
+      ? "ยังไม่ได้เลือก COM Port"
+      : "เปิด USB ไม่สำเร็จ กรุณาปิด Serial Monitor"
+    );
 
   }
 
 }
 
-function usbLost() {
+el("connect").onclick = connectUSB;
 
-  writer = null;
-  ready = false;
-  direction = "X";
+// =====================================
+// DISCONNECT USB
+// =====================================
 
-  el("W").disabled = true;
-  el("S").disabled = true;
+async function disconnectUSB(message) {
 
-  el("W").classList.remove("active");
-  el("S").classList.remove("active");
+  if (closing) return;
 
-  el("usbStatus").textContent = "USB DISCONNECTED";
+  closing = true;
 
-}
+  el("connect").disabled = true;
 
-async function sendUSB() {
+  const currentPort = port;
 
-  if (!writer || sending) return;
+  const finalWrite = stopMotor(true);
 
-  const command = direction;
-  sending = true;
+  deviceOffline(message);
+
+  el("stop").disabled = true;
 
   try {
 
-    await writer.write(
-      new TextEncoder().encode(command)
-    );
+    await reader?.cancel();
 
-  } catch (error) {
+  }
 
-    usbLost();
+  catch (error) {}
 
-  } finally {
+  try {
 
-    sending = false;
+    await finalWrite;
 
-    if (writer && command !== direction) {
-      sendUSB();
+    writer?.releaseLock();
+
+  }
+
+  catch (error) {}
+
+  try {
+
+    await currentPort?.close();
+
+  }
+
+  catch (error) {}
+
+  reader = null;
+
+  writer = null;
+
+  port = null;
+
+  busy = false;
+
+  closing = false;
+
+  el("usb").innerText = "USB OFFLINE";
+
+  el("usb").style.color = "#ef4444";
+
+  el("connect").innerText = "CONNECT USB";
+
+  el("connect").disabled = false;
+
+}
+
+// =====================================
+// SEND REPEATED COMMAND
+// =====================================
+
+function updateMotor() {
+
+  if (
+    token &&
+    performance.now() - lastMessage >= 500
+  ) {
+
+    deviceOffline("ขาดการติดต่อกับ ESP32");
+
+  }
+
+  if (held && token && !closing) {
+
+    sendUSB(held + token);
+
+  }
+
+}
+
+// ส่งคำสั่งซ้ำทุก 80 ms ขณะกดค้าง
+
+setInterval(updateMotor, 80);
+
+// =====================================
+// START MOTOR
+// =====================================
+
+function startMotor(key, inputOwner) {
+
+  if (held) {
+
+    stopMotor();
+
+    return;
+
+  }
+
+  if (
+    !token ||
+    !writer ||
+    closing ||
+    document.hidden
+  ) {
+
+    return;
+
+  }
+
+  held = key;
+
+  owner = inputOwner;
+
+  el(key).classList.add("active");
+
+  updateMotor();
+
+}
+
+// =====================================
+// KEYBOARD CONTROL
+// =====================================
+
+window.addEventListener(
+  "keydown",
+  function(e) {
+
+    if (
+      !["KeyW", "KeyS", "Space"].includes(e.code)
+    ) {
+
+      return;
+
+    }
+
+    if (e.ctrlKey || e.altKey || e.metaKey) {
+
+      return;
+
+    }
+
+    e.preventDefault();
+
+    if (e.repeat) return;
+
+    if (e.code === "KeyW") {
+
+      startMotor("W", e.code);
+
+    }
+
+    if (e.code === "KeyS") {
+
+      startMotor("S", e.code);
+
+    }
+
+    if (e.code === "Space") {
+
+      stopMotor(true);
+
     }
 
   }
+);
 
-}
+window.addEventListener(
+  "keyup",
+  function(e) {
 
-function runMotor(key) {
+    if (e.code === owner) {
 
-  if (!ready) return;
+      stopMotor();
 
-  if (direction !== "X" && direction !== key) {
-    stopMotor();
-    return;
-  }
-
-  direction = key;
-
-  el("W").classList.toggle("active", key === "W");
-  el("S").classList.toggle("active", key === "S");
-
-  el("usbStatus").textContent =
-    key === "W" ? "FORWARD" : "REVERSE";
-
-  sendUSB();
-
-}
-
-function stopMotor() {
-
-  direction = "X";
-
-  el("W").classList.remove("active");
-  el("S").classList.remove("active");
-
-  if (ready) {
-    el("usbStatus").textContent = "STOP";
-  }
-
-  sendUSB();
-
-}
-
-// อ่านคีย์บอร์ด
-
-window.addEventListener("keydown", function(e) {
-
-  if (e.target.tagName === "INPUT") return;
-  if (e.ctrlKey || e.altKey || e.metaKey) return;
-
-  if (["KeyW", "KeyS", "Space"].includes(e.code)) {
-    e.preventDefault();
-  }
-
-  if (e.repeat) return;
-
-  if (e.code === "KeyW") runMotor("W");
-  if (e.code === "KeyS") runMotor("S");
-  if (e.code === "Space") stopMotor();
-
-});
-
-window.addEventListener("keyup", function(e) {
-
-  if (e.code === "KeyW" ||
-      e.code === "KeyS" ||
-      e.code === "Space") {
-
-    stopMotor();
+    }
 
   }
+);
 
-});
-
-// ปุ่มบนหน้าจอ
+// =====================================
+// MOUSE CONTROL
+// =====================================
 
 ["W", "S"].forEach(function(key) {
 
   const button = el(key);
 
-  button.addEventListener("pointerdown", function(e) {
+  button.addEventListener(
+    "pointerdown",
+    function(e) {
+
+      e.preventDefault();
+
+      if (e.button !== 0) return;
+
+      button.setPointerCapture(e.pointerId);
+
+      startMotor(key, e.pointerId);
+
+    }
+  );
+
+  button.addEventListener(
+    "lostpointercapture",
+    function(e) {
+
+      if (owner === e.pointerId) {
+
+        stopMotor();
+
+      }
+
+    }
+  );
+
+  button.oncontextmenu = function(e) {
 
     e.preventDefault();
-    button.setPointerCapture(e.pointerId);
-    runMotor(key);
 
-  });
-
-  button.addEventListener("lostpointercapture", stopMotor);
+  };
 
 });
 
-el("stopButton").onclick = stopMotor;
+window.addEventListener(
+  "pointerup",
+  function(e) {
 
-window.addEventListener("pointerup", stopMotor);
-window.addEventListener("pointercancel", stopMotor);
-window.addEventListener("blur", stopMotor);
-window.addEventListener("pagehide", stopMotor);
+    if (owner === e.pointerId) {
+
+      stopMotor();
+
+    }
+
+  }
+);
+
+window.addEventListener(
+  "pointercancel",
+  function(e) {
+
+    if (owner === e.pointerId) {
+
+      stopMotor();
+
+    }
+
+  }
+);
+
+// =====================================
+// STOP BUTTON
+// =====================================
+
+el("stop").onpointerdown = function() {
+
+  stopMotor(true);
+
+};
+
+el("stop").onclick = function(e) {
+
+  if (!e.detail) {
+
+    stopMotor(true);
+
+  }
+
+};
+
+// =====================================
+// STOP WHEN LEAVING PAGE
+// =====================================
+
+window.addEventListener("blur", function() {
+
+  stopMotor();
+
+});
+
+window.addEventListener("pagehide", function() {
+
+  stopMotor();
+
+});
 
 document.addEventListener(
   "visibilitychange",
-  stopMotor
-);
+  function() {
 
-el("password").addEventListener("focus", stopMotor);
+    if (document.hidden) {
 
-setInterval(function() {
+      stopMotor();
 
-  if (direction !== "X") {
-    sendUSB();
+    }
+
   }
-
-}, 80);
+);
 
 </script>
 
