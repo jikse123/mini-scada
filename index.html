@@ -2,7 +2,7 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TB6612FNG • Motor Hold V5.3</title>
+<title>TB6612FNG • Motor Ramp V6</title>
 <style>
 *{box-sizing:border-box}
 body{background:#091528;color:white;font:17px/1.5 system-ui;margin:4vh auto;width:min(92%,590px)}
@@ -21,8 +21,8 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 #keys button.on{background:#ffcb68}
 </style>
 <small>STATION 01　/　TB6612FNG</small>
-<h1>Motor Hold V5.3</h1>
-<strong>กดค้างเพื่อหมุน ปล่อยเพื่อหยุด</strong>
+<h1>Motor Ramp V6</h1>
+<strong>กด W / S ค้างเพื่อเร่ง • ปล่อยเพื่อหยุด</strong>
 <section>
 <form id="login">
 <input id="user" value="esp32_led" required autocapitalize="none" aria-label="ชื่อผู้ใช้ MQTT">
@@ -33,17 +33,17 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 <button id="exit" hidden>ตัดการเชื่อมต่อ</button>
 </section>
 <section>
-<div>ตั้งค่า Duty <output id="duty">50%</output></div>
+<div>เพดาน Duty <output id="duty">50%</output></div>
 <input id="slider" type="range" min="1" max="100" value="50" aria-label="Duty">
 <div id="presets">
 <button>25%</button><button>50%</button><button>75%</button><button>100%</button>
 </div>
 <div id="keys"><button id="W" disabled>▲ เดินหน้า</button><button id="S" disabled>▼ ถอยหลัง</button></div>
 <button id="stop" disabled>หยุด • Space</button>
-<small>กด W หรือ S บนคอมได้ • ให้ผู้ควบคุมใช้งานครั้งละหนึ่งคน</small>
+<small>ใช้คู่กับเฟิร์มแวร์ MotorRamp V6 • W เดินหน้า / S ถอยหลัง • ควบคุมทีละคน</small>
 </section>
 <section>
-<small>คำสั่งขับที่ ESP32 ยืนยัน</small>
+<small>ทิศทางและ Duty ที่ ESP32 ใช้อยู่</small>
 <output id="board">รอข้อมูล</output>
 <output id="note"></output>
 <small id="diag">รอการทดสอบ</small>
@@ -51,7 +51,7 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 <section>
 <strong>ผลการทดสอบครั้งล่าสุด</strong>
 <output id="txinfo">เว็บยังไม่ได้ส่งคำสั่งหมุน</output>
-<output id="rxinfo">รอรายงานจากบอร์ด V5.3</output>
+<output id="rxinfo">รอรายงานจากบอร์ด</output>
 <output id="reason"></output>
 <small>TX คือจำนวนครั้งที่เว็บเรียกส่ง • RX คือจำนวนที่บอร์ดรับเข้าใช้ ค่าระหว่างหมุนอาจต่างกันเพราะเวลาส่งกลับ</small>
 </section>
@@ -148,7 +148,7 @@ $('login').onsubmit=e=>{
    $('rxinfo').textContent='RX '+match[5]+' · เลขล่าสุด '+match[6]+' · ห่างสูงสุด '+match[7]+' ms · หมดอายุ '+match[8]
    const labels={READY:'พร้อม',RUN:'กำลังขับ',STOP:'ได้รับคำสั่งหยุด',TIMEOUT:'ไม่มีคำสั่งใหม่ครบ 1 วินาที',STALE:'คำสั่งเริ่มมาช้าเกินไป',WIFI:'Wi-Fi หลุด',MQTT:'MQTT หลุด',PUBLISH:'ส่งสถานะไม่ได้',REVERSE:'พักก่อนกลับทิศ'}
    $('reason').textContent=match[9]+' · '+(labels[match[9]]||'')
-  }else $('rxinfo').textContent='บอร์ดใช้รุ่นเดิม กรุณาอัปโหลด V5.3 เพื่อดู RX'
+  }else $('rxinfo').textContent='บอร์ดใช้รุ่นเดิม กรุณาอัปโหลด V6 เพื่อดู RX'
   const now=performance.now()
   if(held&&now-last>=1500)stop(true,'ข้อมูลตอบกลับขาดช่วง')
   if(token&&token.slice(0,8)!==match[1]){
