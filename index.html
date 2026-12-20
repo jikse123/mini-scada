@@ -2,7 +2,7 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TB6612FNG • Motor Pad 7</title>
+<title>Mini SCADA • Motor + Camera</title>
 <style>
 *{box-sizing:border-box}
 body{background:#091528;color:white;font:17px/1.5 system-ui;margin:4vh auto;width:min(92%,590px)}
@@ -20,8 +20,20 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 #keys button,#stop{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:21px;min-height:100px}
 #keys button.on{background:#ffcb68}
 </style>
-<small>STATION 01　/　TB6612FNG</small>
-<h1>Motor Pad 7</h1>
+<style>
+body{width:min(94%,1070px);margin:20px auto;font-size:16px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+article{min-width:0}h2{margin:4px 0;font-size:26px}
+section{padding:15px;margin:10px 0}header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#cam-view{display:block;width:100%;height:auto;aspect-ratio:4/3;background:#030b15;border-radius:12px;margin:10px auto;image-rendering:pixelated}
+#cam-off,#cam-leave,#exit{background:#36516f;color:white}
+#cam-swap{width:auto}#cam-info{color:#ffd083}
+#cam-stamp{font-variant-numeric:tabular-nums}button{cursor:pointer}button:disabled{cursor:default}
+#keys button,#stop{min-height:74px}
+@media(max-width:720px){main{grid-template-columns:1fr;gap:12px}#cam-view{max-width:360px}body{max-width:520px}section{padding:12px}}
+</style>
+<main><article><small>STATION 01　/　TB6612FNG</small>
+<h2>Motor Pad 7</h2>
 <strong>กด W / S ค้างเพื่อเร่ง • ปล่อยเพื่อหยุด</strong>
 <section>
 <form id="login">
@@ -55,7 +67,25 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 <output id="reason"></output>
 <small>TX คือจำนวนครั้งที่เว็บเรียกส่ง • RX คือจำนวนที่บอร์ดรับเข้าใช้ ค่าระหว่างหมุนอาจต่างกันเพราะเวลาส่งกลับ</small>
 </section>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
+</article><article><small>STATION 01　/　WEMOS D1 R32</small><h2>กล้อง OV7670</h2><small>Wemos D1 R32 • 160 × 120 • ภาพนิ่งผ่าน MQTT</small>
+<section>
+<form id="cam-login">
+<input id="cam-user" value="camera01" aria-label="บัญชี MQTT" autocapitalize="none" autocomplete="username" required>
+<input id="cam-pw" type="password" placeholder="รหัสผ่าน MQTT ของกล้อง" autocomplete="off" required>
+<button id="cam-join">เชื่อมต่อกล้อง</button></form>
+<header><output id="cam-cloud">MQTT OFFLINE</output><output id="cam-board">ยังไม่มีข้อมูล</output></header>
+<button hidden id="cam-leave">ตัดการเชื่อมต่อ</button>
+</section>
+<section>
+<header><strong>ภาพล่าสุด</strong><small id="cam-stamp">ยังไม่มีภาพ</small></header>
+<canvas id="cam-view" width="160" height="120"></canvas>
+<nav><button disabled id="cam-shot">ถ่าย 1 ภาพ</button><button disabled id="cam-auto">ดูต่อเนื่อง</button></nav>
+<button disabled id="cam-off">หยุดรับภาพและล้างหน้าจอ</button>
+<output id="cam-info" role="status">เชื่อมต่อแล้วเลือกวิธีรับภาพ</output>
+<label><input id="cam-swap" type="checkbox"> สลับลำดับไบต์เมื่อสีเพี้ยน</label>
+<br><small>ภาพอาจล่าช้า • ขอภาพใหม่ทุกประมาณ 2 วินาที • หยุดเมื่อสลับแอป</small>
+</section>
+<small>ภาพมีความหน่วง ใช้สังเกตการณ์เท่านั้น</small></article></main><script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const CMD='station01/motorpad7/cmd',STATE='station01/motorpad7/state'
@@ -199,4 +229,79 @@ $('exit').onclick=()=>{stop(true);sub=false;lost('ปิดการควบค
 window.onblur=window.onpagehide=()=>stop(false,'ออกจากหน้าควบคุม')
 document.onvisibilitychange=()=>{if(document.hidden)stop(false,"สลับแอป");refresh()}
 </script>
-</html>
+<script>
+;(()=>{
+
+const $=id=>document.getElementById('cam-'+id),base='station01/cam1/',ctx=$('view').getContext('2d')
+let c=null,ready=false,auto=false,key=null,timer,deadline,seen=0,pixels=null
+function controls(){
+ $('shot').disabled=$('auto').disabled=!ready||auto||!!key
+ $('off').disabled=!auto&&!key&&!pixels
+}
+function stop(msg){
+ auto=false;key=null;clearTimeout(timer);clearTimeout(deadline)
+ pixels=null;ctx.clearRect(0,0,160,120);$('stamp').textContent='ยังไม่มีภาพ'
+ $('info').textContent=msg;controls()
+}
+function draw(){
+ if(!pixels)return
+ const out=ctx.createImageData(160,120),swap=$('swap').checked
+ for(let i=0,j=0;i<pixels.length;i+=2,j+=4){
+  const v=swap?(pixels[i+1]<<8)|pixels[i]:(pixels[i]<<8)|pixels[i+1]
+  out.data[j]=(v>>11)*255/31;out.data[j+1]=((v>>5)&63)*255/63
+  out.data[j+2]=(v&31)*255/31;out.data[j+3]=255
+ }
+ ctx.putImageData(out,0,0)
+}
+function request(){
+ if(!ready||!c?.connected||document.hidden||key)return
+ key=crypto.getRandomValues(new Uint8Array(8))
+ $('info').textContent='กำลังขอภาพ…';controls()
+ deadline=setTimeout(()=>stop('ไม่ได้รับภาพใน 10 วินาที • ตรวจ Serial Monitor และสิทธิ์ MQTT'),10000)
+ c.publish(base+'request',key,{qos:0,retain:false})
+}
+function receive(topic,b,p){
+ if(p.retain)return
+ if(topic===base+'status'){
+  const value=b.toString()
+  if(value==='READY'){seen=Date.now();$('board').textContent='กล้อง ONLINE'}
+  else {seen=0;$('board').textContent=value==='ERROR'?'อ่านภาพไม่ได้':'กล้อง OFFLINE';stop('ตรวจบอร์ดกล้อง')}
+  return
+ }
+ if(topic!==base+'frame'||!key||b.length!==38408||!key.every((v,i)=>b[i]===v))return
+ clearTimeout(deadline);key=null;seen=Date.now();$('board').textContent='กล้อง ONLINE'
+ pixels=b.subarray(8);draw();$('stamp').textContent='รับเมื่อ '+new Date().toLocaleTimeString('th-TH')
+ $('info').textContent=auto?'กำลังรับภาพต่อเนื่อง':'รับภาพแล้ว'
+ if(auto)timer=setTimeout(request,2000)
+ controls()
+}
+$('login').onsubmit=e=>{
+ e.preventDefault()
+ if(!window.mqtt){$('info').textContent='โหลด MQTT.js ไม่สำเร็จ';return}
+ $('join').disabled=true;$('cloud').textContent='กำลังเชื่อมต่อ'
+ const client=c=mqtt.connect('wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt',{
+ username:$('user').value.trim(),password:$('pw').value,clean:true,reconnectPeriod:0,queueQoSZero:false,connectTimeout:12000})
+ $('pw').value=''
+ let failure=''
+ client.on('connect',()=>client.subscribe([base+'status',base+'frame'],{qos:0},(err,g)=>{
+  if(c!==client||!client.connected)return
+  if(err||g?.length!==2||g.some(x=>x.qos>=128)){failure='ตรวจสิทธิ์รับข้อมูลกล้อง';client.end(true);return}
+  ready=true;$('login').hidden=true;$('leave').hidden=false;$('cloud').textContent='MQTT ONLINE'
+  $('info').textContent='เลือกถ่ายภาพเดียวหรือดูต่อเนื่อง';controls()
+ }))
+ client.on('message',receive)
+ client.on('error',e=>{failure=e.message;client.end(true)})
+ client.on('close',()=>{
+  ready=false;seen=0;$('join').disabled=false;$('login').hidden=false;$('leave').hidden=true
+  $('cloud').textContent='MQTT OFFLINE';$('board').textContent='ยังไม่มีข้อมูล';stop(failure||'ตัดการเชื่อมต่อแล้ว')
+ })
+}
+$('shot').onclick=request;$('auto').onclick=()=>{auto=true;request()}
+$('off').onclick=()=>stop('หยุดรับภาพแล้ว');$('swap').onchange=draw
+$('leave').onclick=()=>c?.end(true)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop('หยุดเมื่อออกจากหน้า')})
+window.addEventListener('pagehide',()=>{stop('หยุดรับภาพแล้ว');c?.end(true)})
+setInterval(()=>{if(seen&&Date.now()-seen>12000){seen=0;$('board').textContent='ขาดการติดต่อ';stop('ไม่มีข้อมูลใหม่จากกล้อง')}},1000)
+
+})()
+</script></html>
