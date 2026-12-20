@@ -2,7 +2,7 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TB6612FNG • ทดสอบแรงดัน</title>
+<title>TB6612FNG • Motor Hold V5</title>
 <style>
 *{box-sizing:border-box}
 body{background:#091528;color:white;font:17px/1.5 system-ui;margin:4vh auto;width:min(92%,590px)}
@@ -17,11 +17,11 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 #bar{width:100%;accent-color:#63dfc8}#note{color:#ffd083}
 </style>
 <style>
-#keys button,#stop{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:21px;min-height:85px}
+#keys button,#stop{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:21px;min-height:100px}
 #keys button.on{background:#ffcb68}
 </style>
 <small>STATION 01　/　TB6612FNG</small>
-<h1>Motor Hold v3</h1>
+<h1>Motor Hold V5</h1>
 <strong>กดค้างเพื่อหมุน ปล่อยเพื่อหยุด</strong>
 <section>
 <form id="login">
@@ -46,11 +46,13 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 <small>คำสั่งขับที่ ESP32 ยืนยัน</small>
 <output id="board">รอข้อมูล</output>
 <output id="note"></output>
+<small id="diag">รอการทดสอบ</small>
 </section>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
 const $=id=>document.getElementById(id)
-const CMD='station01/drive3/cmd',STATE='station01/drive3/state'
+const CMD='station01/drive5/cmd',STATE='station01/drive5/state'
+let seq=0,nextStop=0,stopTries=0,previousTick=0
 let client,sub=false,token='',held='',owner=null,last=0,state='',waiting='',began=0
 function show(){ $('duty').textContent=$('slider').value+'%' }
 $('slider').oninput=show
@@ -64,10 +66,12 @@ function send(text){if(client?.connected)client.publish(CMD,text,{qos:0,retain:f
 function clearPress(){
  held='';owner=null;$('W').className=$('S').className=''
 }
-function stop(force=false){
+function stop(force=false,why='ปล่อยปุ่ม'){
+ if(force||held)$('diag').textContent=why
  if(held||force){
   waiting=token.slice(0,8)
   clearPress();send('STOP')
+  stopTries=3;nextStop=performance.now()+140
   $('note').textContent='ส่งคำสั่งหยุดแล้ว รอข้อมูลจากบอร์ด'
  }
  refresh()
@@ -77,19 +81,31 @@ function lost(label){
  $('board').textContent=label;refresh()
 }
 function tick(){
- if(token&&performance.now()-last>=1000){lost('ขาดการติดต่อ • ปล่อยปุ่มก่อน');return}
+ const now=performance.now()
+ if(held&&now-previousTick>800)stop(true,'เบราว์เซอร์หยุดส่งชั่วคราว')
+ previousTick=now
+ if(waiting&&stopTries>0&&now>=nextStop){
+  send('STOP:'+waiting);stopTries--;nextStop=now+180
+ }
+ if(token&&now-last>=1500){
+  if(held)stop(true,'ไม่มีข้อมูลตอบกลับ 1.5 วินาที')
+  lost('ขาดการติดต่อ • ปล่อยปุ่มก่อน');return
+ }
  if(held&&token){
-  if(performance.now()-began>1800&&state!==held){
-   stop();$('note').textContent='ยังไม่ได้รับการยืนยัน ตรวจสิทธิ์ MQTT และความหน่วง';return
+  if(now-began>2500&&state!==held){
+   stop(true,'บอร์ดไม่ยืนยันการหมุน ตรวจสิทธิ์ MQTT และความหน่วง');return
   }
-  send(token+':'+held+':'+$('slider').value)
+  seq=(seq+1)>>>0
+  send(token+':'+seq.toString(16).padStart(8,'0')+':'+held+':'+$('slider').value)
  }
 }
-setInterval(tick,100)
+setInterval(tick,120)
 function press(k,id){
- if(held){stop();return}
+ if(held){if(held!==k)stop(true,'เปลี่ยนทิศ • ปล่อยแล้วกดใหม่');return}
  if($(k).disabled||document.hidden||!client?.connected)return
- held=k;owner=id;began=performance.now()
+ if(performance.now()-last>=900){$('diag').textContent='ข้อมูลช้า รอข้อมูลใหม่แล้วกดอีกครั้ง';return}
+ held=k;owner=id;began=previousTick=performance.now()
+ $('diag').textContent='กำลังกด '+k+' ค้าง'
  $(k).className='on';$('note').textContent='กำลังส่งคำสั่ง'
  refresh();tick()
 }
@@ -116,11 +132,15 @@ $('login').onsubmit=e=>{
   const match=/^([0-9a-f]{8}):([0-9a-f]{8}):([XWSP]):(\d{1,3})$/.exec(m)
   if(!match)return
   const now=performance.now()
-  if(held&&now-last>=1000)stop()
-  if(token&&token.slice(0,8)!==match[1])clearPress()
+  if(held&&now-last>=1500)stop(true,'ข้อมูลตอบกลับขาดช่วง')
+  if(token&&token.slice(0,8)!==match[1]){
+   if(held)$('diag').textContent='บอร์ดตัดการขับ • ตรวจ Serial Monitor แล้วกดใหม่'
+   clearPress()
+  }
   token=m.slice(0,17);last=now;state=match[3]
   if(waiting&&waiting!==match[1])waiting=''
   $('board').textContent='ONLINE · '+({W:'เดินหน้า',S:'ถอยหลัง',P:'พักก่อนเปลี่ยนทิศ',X:'หยุด'})[state]+' · '+match[4]+'%'
+  if(held&&state===held)$('note').textContent='บอร์ดยืนยันแล้ว • กดค้างต่อเพื่อหมุน'
   if(!held&&!waiting&&state==='X')$('note').textContent='พร้อมรับคำสั่ง'
   refresh()
  })
@@ -138,9 +158,9 @@ for(const k of ['W','S']){
   e.preventDefault();if(e.button!==0)return
   b.setPointerCapture(e.pointerId);press(k,e.pointerId)
  }
- b.onlostpointercapture=e=>{if(owner===e.pointerId)stop()}
+ b.onlostpointercapture=e=>{if(owner===e.pointerId)stop(true,e.type)}
 }
-for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{if(owner===e.pointerId)stop()})
+for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{if(owner===e.pointerId)stop(true,e.type)})
 window.onkeydown=e=>{
  if(e.target.tagName==='INPUT'&&e.target.type!=='range')return
  if(!['KeyW','KeyS','Space'].includes(e.code)||e.ctrlKey||e.altKey||e.metaKey)return
@@ -151,7 +171,6 @@ window.onkeyup=e=>{if(owner===e.code)stop()}
 $('stop').onpointerdown=()=>stop(true)
 $('stop').onclick=e=>{if(!e.detail)stop(true)}
 $('exit').onclick=()=>{stop(true);sub=false;lost('ปิดการควบคุม');client.end()}
-window.onblur=window.onpagehide=()=>stop()
-document.onvisibilitychange=()=>{if(document.hidden)stop();refresh()}
+window.onblur=window.onpagehide=()=>stop(false,'ออกจากหน้าควบคุม')
+document.onvisibilitychange=()=>{if(document.hidden)stop(false,"สลับแอป");refresh()}
 </script>
-</html>
