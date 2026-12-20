@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="th">
+
 <head>
 
 <meta charset="UTF-8">
@@ -7,7 +8,7 @@
 <meta name="viewport"
 content="width=device-width, initial-scale=1.0">
 
-<title>ESP32 MOTOR REMOTE</title>
+<title>ESP32 LED DIMMER</title>
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 
@@ -26,7 +27,7 @@ body {
 }
 
 .container {
-  max-width: 550px;
+  max-width: 520px;
   margin: auto;
   padding: 20px;
 }
@@ -35,7 +36,7 @@ body {
   background: #142137;
   border: 1px solid #334155;
   border-radius: 20px;
-  padding: 20px;
+  padding: 22px;
   margin-bottom: 20px;
 }
 
@@ -47,14 +48,13 @@ h3 {
   color: #cbd5e1;
 }
 
-input {
+input[type=password] {
   width: 95%;
-  padding: 15px;
-  margin: 5px;
+  padding: 16px;
+  border: 1px solid #475569;
+  border-radius: 12px;
   background: #080f1d;
   color: white;
-  border: 1px solid #475569;
-  border-radius: 10px;
   font-size: 18px;
 }
 
@@ -62,20 +62,15 @@ button {
   padding: 18px;
   margin: 8px;
   border: none;
-  border-radius: 15px;
-  font-weight: bold;
-  font-size: 22px;
+  border-radius: 14px;
   color: white;
+  font-weight: bold;
+  font-size: 20px;
   cursor: pointer;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 
 button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+  opacity: 0.4;
 }
 
 .connect {
@@ -83,67 +78,60 @@ button:disabled {
   width: 95%;
 }
 
-.key {
-  background: #334155;
-  width: 200px;
-  height: 110px;
-}
-
-.active {
+.on {
   background: #16a34a;
-  box-shadow: 0 0 20px #16a34a;
+  width: 40%;
 }
 
-.stop {
+.off {
   background: #dc2626;
-  width: 200px;
-  height: 85px;
+  width: 40%;
+}
+
+.preset {
+  background: #334155;
+  width: 25%;
 }
 
 .status {
-  color: #facc15;
-  font-size: 25px;
+  font-size: 24px;
   font-weight: bold;
+  color: #facc15;
   margin: 15px;
 }
 
-#rotor {
-  font-size: 80px;
-  display: inline-block;
-  color: #38bdf8;
+#lamp {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: #334155;
+  border: 2px solid #64748b;
+  margin: 30px auto;
 }
 
-#message {
-  color: #94a3b8;
-  font-size: 16px;
-  overflow-wrap: anywhere;
+#value {
+  color: #38bdf8;
+  font-size: 55px;
+  font-weight: bold;
+}
+
+input[type=range] {
+  width: 100%;
+  height: 45px;
+  accent-color: #38bdf8;
+}
+
+#pwm {
+  color: #22c55e;
+  font-size: 28px;
 }
 
 #debug {
   background: #080f1d;
-  padding: 12px;
-  border-radius: 10px;
+  border-radius: 12px;
+  padding: 15px;
   color: #22c55e;
-  font-family: monospace;
-  font-size: 15px;
   overflow-wrap: anywhere;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.forward {
-  animation: spin 1s linear infinite;
-}
-
-.reverse {
-  animation: spin 1s linear infinite reverse;
 }
 
 </style>
@@ -154,119 +142,112 @@ button:disabled {
 
 <div class="container">
 
-<h1>ESP32 MOTOR REMOTE</h1>
+<h1>ESP32 LED DIMMER</h1>
 
-<p>INTERNET CONTROL SYSTEM</p>
+<p>INTERNET CONTROL V1.0</p>
 
 <div class="card">
 
 <h3>EMQX CLOUD</h3>
 
-<div id="connection" class="status">
+<div id="cloud" class="status">
 OFFLINE
 </div>
-
-<form id="login">
-
-<input
-type="text"
-id="username"
-value="esp32_led"
-autocapitalize="none"
-required>
 
 <input
 type="password"
 id="password"
-placeholder="กรอกรหัส MQTT"
-required>
+placeholder="กรอกรหัส MQTT">
 
 <button
 class="connect"
 id="connect"
-type="submit">
+onclick="connectMQTT()">
 CONNECT MQTT
-</button>
-
-</form>
-
-<button
-class="connect"
-id="disconnect"
-hidden>
-DISCONNECT
 </button>
 
 <h3>ESP32 STATUS</h3>
 
-<div class="status" id="device">
+<div id="device" class="status">
 WAITING
 </div>
 
-<p id="message">
-กรุณาเชื่อมต่อ MQTT
-</p>
+</div>
+
+<div class="card">
+
+<h3>LED BRIGHTNESS</h3>
+
+<div id="lamp"></div>
+
+<div id="value">0%</div>
+
+<input
+type="range"
+id="slider"
+min="0"
+max="100"
+step="1"
+value="0"
+disabled>
+
+<p>เลื่อนเพื่อปรับความสว่าง</p>
+
+<button
+class="on control"
+onclick="setLED(100)"
+disabled>
+ON
+</button>
+
+<button
+class="off control"
+onclick="setLED(0)"
+disabled>
+OFF
+</button>
+
+<br>
+
+<button
+class="preset control"
+onclick="setLED(25)"
+disabled>
+25%
+</button>
+
+<button
+class="preset control"
+onclick="setLED(50)"
+disabled>
+50%
+</button>
+
+<button
+class="preset control"
+onclick="setLED(75)"
+disabled>
+75%
+</button>
 
 </div>
 
 <div class="card">
 
-<h3>MOTOR CONTROL</h3>
+<h3>ESP32 FEEDBACK</h3>
 
-<div id="rotor">⚙</div>
-
-<div class="status" id="state">
+<div id="feedback" class="status">
 NO DATA
 </div>
 
-<button class="key" id="W" disabled>
-▲ เดินหน้า
-</button>
-
-<br>
-
-<button class="stop" id="stop" disabled>
-STOP
-</button>
-
-<br>
-
-<button class="key" id="S" disabled>
-▼ ถอยหลัง
-</button>
-
-<p>กดค้างเพื่อหมุน</p>
-
-<p>ปล่อยนิ้วเพื่อหยุด</p>
-
-<p>รองรับ iPad และคอมพิวเตอร์</p>
-
+<div id="pwm">
+PWM = --
 </div>
 
-<div class="card">
-
-<h3>SYSTEM MONITOR</h3>
-
-<p>ESP32 38 PIN</p>
-
-<p>TB6612FNG</p>
-
-<p>PWM Setting : 180 / 255</p>
-
-<p>Duty Cycle : 70.6%</p>
-
-<p>Command Timeout : 500 ms</p>
-
-<h3>RX DATA</h3>
+<h3>LAST MESSAGE</h3>
 
 <div id="debug">
-NO DATA
-</div>
-
-<h3>LAST COMMAND SENT</h3>
-
-<div id="tx" class="status">
----
+WAITING
 </div>
 
 </div>
@@ -282,217 +263,97 @@ NO DATA
 const HOST =
 "wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt";
 
-const STATUS_TOPIC =
-"station01/bench/status";
+const USER = "esp32_led";
 
-const COMMAND_TOPIC =
-"station01/bench/cmd";
+const CMD = "station01/led/pwm";
 
-// =====================================
-// VARIABLES
-// =====================================
+const STATE = "station01/led/brightness";
+
+const ONLINE = "station01/led/online";
 
 const el = id => document.getElementById(id);
 
-let client = null;
-
-let token = "";
+let client;
 
 let lastMessage = 0;
 
-let held = "";
+let timer;
 
-let owner = null;
-
-let started = 0;
-
-let subscribed = false;
+let firstData = true;
 
 // =====================================
-// ENABLE BUTTONS
+// ENABLE CONTROL
 // =====================================
 
-function enableMotor(value) {
+function enableControl(value) {
 
-  el("W").disabled = !value;
+  el("slider").disabled = !value;
 
-  el("S").disabled = !value;
+  document.querySelectorAll(".control")
+  .forEach(function(button) {
+
+    button.disabled = !value;
+
+  });
 
 }
 
 // =====================================
-// SEND COMMAND MQTT
+// LED DISPLAY
 // =====================================
 
-function sendCommand(command) {
+function displayLED(value) {
 
-  if (!client || !client.connected) {
+  let level = value / 100;
 
-    return;
+  if (value === 0) {
 
-  }
+    el("lamp").style.background = "#334155";
 
-  client.publish(
-    COMMAND_TOPIC,
-    command,
-    {
-      qos: 0,
-      retain: false
-    }
-  );
-
-  el("tx").innerText = command[0];
-
-}
-
-// =====================================
-// STOP MOTOR
-// =====================================
-
-function stopMotor(force = false) {
-
-  if (held || force) {
-
-    sendCommand("X");
-
-  }
-
-  held = "";
-
-  owner = null;
-
-  el("W").classList.remove("active");
-
-  el("S").classList.remove("active");
-
-}
-
-// =====================================
-// DEVICE OFFLINE
-// =====================================
-
-function deviceOffline(message) {
-
-  stopMotor();
-
-  token = "";
-
-  enableMotor(false);
-
-  el("device").innerText = "OFFLINE";
-
-  el("device").style.color = "#ef4444";
-
-  el("state").innerText = "NO DATA";
-
-  el("state").style.color = "#facc15";
-
-  el("rotor").className = "";
-
-  el("message").innerText = message;
-
-}
-
-// =====================================
-// RECEIVE ESP32 STATUS
-// =====================================
-
-function receiveStatus(message) {
-
-  el("debug").innerText = message;
-
-  if (message === "OFFLINE") {
-
-    deviceOffline("ESP32 ขาดการเชื่อมต่อ");
-
-    return;
-
-  }
-
-  const pattern =
-    /^[WSX]:[0-9a-fA-F]{8}:[0-9a-fA-F]{8}$/;
-
-  if (!pattern.test(message)) {
-
-    deviceOffline("รูปแบบข้อมูล ESP32 ไม่ถูกต้อง");
-
-    return;
-
-  }
-
-  const now = performance.now();
-
-  if (
-    token &&
-    (
-      now - lastMessage >= 500 ||
-      token.slice(0, 9) !== message.slice(1, 10)
-    )
-  ) {
-
-    stopMotor();
-
-  }
-
-  token = message.slice(1);
-
-  lastMessage = now;
-
-  enableMotor(true);
-
-  el("device").innerText = "ONLINE";
-
-  el("device").style.color = "#22c55e";
-
-  el("message").innerText =
-    "รับข้อมูลจาก ESP32 สำเร็จ";
-
-  let state = message[0];
-
-  if (state === "W") {
-
-    el("state").innerText = "FORWARD";
-
-    el("state").style.color = "#22c55e";
-
-    el("rotor").className = "forward";
-
-  }
-
-  else if (state === "S") {
-
-    el("state").innerText = "REVERSE";
-
-    el("state").style.color = "#38bdf8";
-
-    el("rotor").className = "reverse";
+    el("lamp").style.boxShadow = "none";
 
   }
 
   else {
 
-    el("state").innerText = "STOP";
+    el("lamp").style.background =
+      "rgba(255,220,30," + level + ")";
 
-    el("state").style.color = "#facc15";
-
-    el("rotor").className = "";
-
-  }
-
-  // หากบอร์ดไม่ยืนยันทิศทาง ให้ยกเลิกคำสั่ง
-
-  if (
-    held &&
-    now - started > 1200 &&
-    state !== held
-  ) {
-
-    stopMotor();
-
-    el("message").innerText =
-      "บอร์ดยังไม่ยืนยันคำสั่ง กรุณาตรวจสอบ MQTT";
+    el("lamp").style.boxShadow =
+      "0 0 " +
+      (level * 80) +
+      "px rgba(255,220,30," +
+      level + ")";
 
   }
+
+}
+
+// =====================================
+// OFFLINE
+// =====================================
+
+function deviceOffline() {
+
+  clearTimeout(timer);
+
+  enableControl(false);
+
+  lastMessage = 0;
+
+  firstData = true;
+
+  el("device").innerText = "OFFLINE";
+
+  el("device").style.color = "#ef4444";
+
+  el("feedback").innerText = "NO DATA";
+
+  el("pwm").innerText = "PWM = --";
+
+  el("lamp").style.background = "#334155";
+
+  el("lamp").style.boxShadow = "none";
 
 }
 
@@ -500,17 +361,13 @@ function receiveStatus(message) {
 // CONNECT MQTT
 // =====================================
 
-el("login").onsubmit = function(e) {
-
-  e.preventDefault();
-
-  const username = el("username").value.trim();
+function connectMQTT() {
 
   const password = el("password").value;
 
-  if (!password || !username) {
+  if (!password) {
 
-    alert("กรุณากรอกข้อมูล MQTT");
+    alert("กรุณาใส่รหัส MQTT");
 
     return;
 
@@ -518,7 +375,7 @@ el("login").onsubmit = function(e) {
 
   if (typeof mqtt === "undefined") {
 
-    alert("โหลด MQTT Library ไม่สำเร็จ");
+    alert("โหลด MQTT ไม่สำเร็จ");
 
     return;
 
@@ -526,430 +383,232 @@ el("login").onsubmit = function(e) {
 
   el("connect").disabled = true;
 
-  el("connection").innerText = "CONNECTING...";
+  el("cloud").innerText = "CONNECTING...";
 
-  el("connection").style.color = "#facc15";
+  client = mqtt.connect(HOST, {
 
-  const c = client = mqtt.connect(
-    HOST,
-    {
-      username: username,
+    username: USER,
 
-      password: password,
+    password: password,
 
-      clientId:
-        "IPAD_" +
-        Math.random().toString(16).slice(2),
+    clientId:
+      "LED_WEB_" +
+      Math.random().toString(16).slice(2),
 
-      clean: true,
+    reconnectPeriod: 3000,
 
-      reconnectPeriod: 0,
+    connectTimeout: 10000,
 
-      connectTimeout: 10000,
+    clean: true,
 
-      queueQoSZero: false,
+    queueQoSZero: false
 
-      keepalive: 15
-    }
-  );
+  });
 
   el("password").value = "";
 
-  el("password").blur();
+  client.on("connect", function() {
 
-  let errorMessage = "";
+    el("cloud").innerText = "ONLINE";
 
-  c.on("connect", function() {
+    el("cloud").style.color = "#22c55e";
 
-    el("connection").innerText = "ONLINE";
+    el("debug").innerText = "MQTT Connected";
 
-    el("connection").style.color = "#22c55e";
-
-    el("message").innerText =
-      "กำลังรอข้อมูล ESP32";
-
-    c.subscribe(
-      STATUS_TOPIC,
+    client.subscribe(
+      [STATE, ONLINE],
       { qos: 0 },
       function(err, granted) {
 
         if (
           err ||
           !granted ||
-          !granted.length ||
-          granted[0].qos >= 128
+          granted.some(g => g.qos >= 128)
         ) {
 
-          errorMessage =
-            "Subscribe ไม่สำเร็จ ตรวจสอบสิทธิ์ MQTT";
-
-          c.end(true);
-
-          return;
+          el("debug").innerText =
+            "Subscribe failed";
 
         }
 
-        subscribed = true;
-
-        el("login").hidden = true;
-
-        el("disconnect").hidden = false;
-
-        el("stop").disabled = false;
-
       }
     );
 
   });
 
-  // ====================================
-  // MQTT RECEIVE
-  // ====================================
-
-  c.on(
+  client.on(
     "message",
-    function(topic, message, packet) {
+    function(topic, message) {
 
-      if (topic !== STATUS_TOPIC) {
+      const data = message.toString();
+
+      if (topic === ONLINE) {
+
+        if (data === "OFFLINE") {
+
+          deviceOffline();
+
+        }
 
         return;
 
       }
 
-      if (packet.retain) {
+      if (topic !== STATE) return;
 
-        return;
+      if (!/^\d{1,3}$/.test(data)) return;
 
-      }
+      const value = Number(data);
 
-      receiveStatus(message.toString());
+      if (value > 100) return;
 
-    }
-  );
+      lastMessage = Date.now();
 
-  // ====================================
-  // MQTT ERROR
-  // ====================================
+      enableControl(true);
 
-  c.on("error", function(err) {
+      el("device").innerText = "ONLINE";
 
-    errorMessage = "MQTT ERROR " + err.message;
+      el("device").style.color = "#22c55e";
 
-    console.log(err);
+      el("feedback").innerText =
+        value + "%";
 
-    c.end(true);
+      el("pwm").innerText =
+        "PWM = " +
+        Math.round(value * 255 / 100);
 
-  });
+      el("debug").innerText =
+        "ESP32 RX : " + value + "%";
 
-  // ====================================
-  // MQTT DISCONNECT
-  // ====================================
+      displayLED(value);
 
-  c.on("close", function() {
+      if (firstData) {
 
-    subscribed = false;
+        el("slider").value = value;
 
-    deviceOffline(
-      errorMessage || "MQTT ขาดการเชื่อมต่อ"
-    );
+        el("value").innerText =
+          value + "%";
 
-    el("connection").innerText = "OFFLINE";
-
-    el("connection").style.color = "#ef4444";
-
-    el("connect").disabled = false;
-
-    el("login").hidden = false;
-
-    el("disconnect").hidden = true;
-
-    el("stop").disabled = true;
-
-    el("debug").innerText = "NO DATA";
-
-  });
-
-};
-
-// =====================================
-// DISCONNECT BUTTON
-// =====================================
-
-el("disconnect").onclick = function() {
-
-  stopMotor(true);
-
-  deviceOffline("ปิดการควบคุม");
-
-  subscribed = false;
-
-  if (client) {
-
-    client.end();
-
-  }
-
-};
-
-// =====================================
-// COMMAND UPDATE
-// =====================================
-
-function updateMotor() {
-
-  if (
-    token &&
-    performance.now() - lastMessage >= 500
-  ) {
-
-    deviceOffline("ขาดการติดต่อเกิน 500 ms");
-
-  }
-
-  if (
-    held &&
-    token &&
-    subscribed &&
-    client &&
-    client.connected
-  ) {
-
-    sendCommand(held + token);
-
-  }
-
-}
-
-// ส่งคำสั่งทุก 80 ms เมื่อกดค้าง
-
-setInterval(updateMotor, 80);
-
-// =====================================
-// START MOTOR
-// =====================================
-
-function startMotor(key, inputOwner) {
-
-  if (held) {
-
-    stopMotor();
-
-    return;
-
-  }
-
-  if (
-    !client ||
-    !client.connected ||
-    !subscribed ||
-    !token ||
-    document.hidden
-  ) {
-
-    return;
-
-  }
-
-  held = key;
-
-  owner = inputOwner;
-
-  started = performance.now();
-
-  el(key).classList.add("active");
-
-  updateMotor();
-
-}
-
-// =====================================
-// IPAD TOUCH CONTROL
-// =====================================
-
-["W", "S"].forEach(function(key) {
-
-  const button = el(key);
-
-  button.addEventListener(
-    "pointerdown",
-    function(e) {
-
-      e.preventDefault();
-
-      if (e.button !== 0) return;
-
-      button.setPointerCapture(e.pointerId);
-
-      startMotor(key, e.pointerId);
-
-    }
-  );
-
-  button.addEventListener(
-    "lostpointercapture",
-    function(e) {
-
-      if (owner === e.pointerId) {
-
-        stopMotor();
+        firstData = false;
 
       }
 
     }
   );
 
-  button.oncontextmenu = function(e) {
+  client.on("error", function(error) {
 
-    e.preventDefault();
+    el("debug").innerText =
+      "MQTT ERROR : " + error.message;
 
-  };
+  });
 
-});
+  client.on("close", function() {
 
-// =====================================
-// RELEASE BUTTON
-// =====================================
+    el("cloud").innerText = "OFFLINE";
 
-window.addEventListener(
-  "pointerup",
-  function(e) {
+    el("cloud").style.color = "#ef4444";
 
-    if (owner === e.pointerId) {
+    deviceOffline();
 
-      stopMotor();
+  });
 
-    }
+  client.on("reconnect", function() {
 
-  }
-);
+    el("cloud").innerText = "RECONNECTING";
 
-window.addEventListener(
-  "pointercancel",
-  function(e) {
+    el("cloud").style.color = "#facc15";
 
-    if (owner === e.pointerId) {
+  });
 
-      stopMotor();
-
-    }
-
-  }
-);
+}
 
 // =====================================
-// COMPUTER KEYBOARD CONTROL
+// SEND BRIGHTNESS
 // =====================================
 
-window.addEventListener(
-  "keydown",
-  function(e) {
+function setLED(value) {
 
-    if (e.target.tagName === "INPUT") {
+  clearTimeout(timer);
 
-      return;
+  if (!client || !client.connected) {
 
-    }
-
-    if (e.ctrlKey || e.altKey || e.metaKey) {
-
-      return;
-
-    }
-
-    if (
-      !["KeyW", "KeyS", "Space"].includes(e.code)
-    ) {
-
-      return;
-
-    }
-
-    e.preventDefault();
-
-    if (e.repeat) return;
-
-    if (e.code === "KeyW") {
-
-      startMotor("W", e.code);
-
-    }
-
-    if (e.code === "KeyS") {
-
-      startMotor("S", e.code);
-
-    }
-
-    if (e.code === "Space") {
-
-      stopMotor(true);
-
-    }
-
-  }
-);
-
-window.addEventListener(
-  "keyup",
-  function(e) {
-
-    if (owner === e.code) {
-
-      stopMotor();
-
-    }
-
-  }
-);
-
-// =====================================
-// EMERGENCY STOP BUTTON
-// =====================================
-
-el("stop").onpointerdown = function() {
-
-  stopMotor(true);
-
-};
-
-el("stop").onclick = function(e) {
-
-  if (!e.detail) {
-
-    stopMotor(true);
+    return;
 
   }
 
-};
+  value = Math.max(
+    0,
+    Math.min(100, Number(value))
+  );
+
+  el("slider").value = value;
+
+  el("value").innerText = value + "%";
+
+  client.publish(
+
+    CMD,
+
+    String(value),
+
+    {
+      qos: 0,
+      retain: false
+    }
+
+  );
+
+}
 
 // =====================================
-// STOP WHEN LEAVING PAGE
+// SLIDER CONTROL
 // =====================================
 
-window.addEventListener("blur", function() {
-
-  stopMotor();
-
-});
-
-window.addEventListener("pagehide", function() {
-
-  stopMotor();
-
-});
-
-document.addEventListener(
-  "visibilitychange",
+el("slider").addEventListener(
+  "input",
   function() {
 
-    if (document.hidden) {
+    const value = Number(this.value);
 
-      stopMotor();
+    el("value").innerText = value + "%";
 
-    }
+    clearTimeout(timer);
+
+    timer = setTimeout(function() {
+
+      setLED(value);
+
+    }, 60);
 
   }
 );
+
+el("slider").addEventListener(
+  "change",
+  function() {
+
+    setLED(Number(this.value));
+
+  }
+);
+
+// =====================================
+// STATUS MONITOR
+// =====================================
+
+setInterval(function() {
+
+  if (
+    lastMessage &&
+    Date.now() - lastMessage > 5000
+  ) {
+
+    deviceOffline();
+
+  }
+
+}, 500);
 
 </script>
 
