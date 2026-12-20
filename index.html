@@ -1,14 +1,13 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="th">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport"
-      content="width=device-width, initial-scale=1">
+content="width=device-width, initial-scale=1.0">
 
-<title>MINI SCADA V3.0</title>
+<title>ESP32 Motor Control</title>
 
-<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 
 <style>
 * {
@@ -17,224 +16,105 @@
 
 body {
   margin: 0;
-  background: #081321;
-  color: #f1f5f9;
+  background: #080f1d;
+  color: white;
   font-family: Arial, sans-serif;
+  text-align: center;
 }
 
 .container {
-  max-width: 800px;
+  max-width: 500px;
   margin: auto;
-  padding: 16px;
-}
-
-h1 {
-  text-align: center;
-  color: #38bdf8;
-  margin-bottom: 5px;
-}
-
-h3 {
-  margin-top: 0;
-}
-
-.subtitle {
-  text-align: center;
-  color: #94a3b8;
-  margin-bottom: 20px;
+  padding: 20px;
 }
 
 .card {
-  background: #132135;
-  border: 1px solid #334155;
-  border-radius: 15px;
-  padding: 18px;
-  margin-bottom: 15px;
+  background: #142137;
+  border: 1px solid #293b55;
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 20px;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.center {
-  text-align: center;
-}
-
-.label {
-  font-size: 13px;
-  color: #94a3b8;
-}
-
-.value {
+h1 {
   color: #38bdf8;
-  font-size: clamp(24px, 5vw, 42px);
-  font-weight: bold;
-  margin: 10px 0;
-  font-variant-numeric: tabular-nums;
+  font-size: 25px;
 }
 
-.yellow {
-  color: #fbbf24;
-}
-
-.status {
-  font-weight: bold;
-  color: #f87171;
-  margin-bottom: 10px;
-}
-
-input, select {
-  width: 100%;
-  min-width: 0;
-  padding: 14px;
-  font-size: 16px;
-  border: 1px solid #64748b;
-  border-radius: 8px;
-  background: #081321;
-  color: white;
-  color-scheme: dark;
+h3 {
+  color: #94a3b8;
 }
 
 button {
-  padding: 14px;
   border: none;
-  border-radius: 8px;
-  font-size: 15px;
+  border-radius: 15px;
+  padding: 16px;
+  font-size: 18px;
   font-weight: bold;
-  color: white;
   cursor: pointer;
+  color: white;
+  margin: 6px;
+  touch-action: none;
+  user-select: none;
 }
 
 button:disabled {
-  opacity: .35;
-  cursor: not-allowed;
+  opacity: 0.4;
 }
 
-.blue {
-  background: #0369a1;
+input {
+  width: 100%;
+  background: #080f1d;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  padding: 15px;
+  color: white;
+  font-size: 16px;
+  margin-bottom: 10px;
 }
 
-.green {
-  background: #15803d;
+.connect {
+  background: #0284c7;
+  width: 95%;
 }
 
-.red {
-  background: #b91c1c;
-}
-
-.gray {
+.key {
+  width: 130px;
+  height: 100px;
   background: #334155;
+  font-size: 32px;
 }
 
 .active {
-  background: #0369a1;
-  outline: 2px solid #38bdf8;
+  background: #16a34a;
+  box-shadow: 0 0 25px #16a34a;
 }
 
-.full {
-  width: 100%;
-  margin-top: 10px;
+.stop {
+  background: #dc2626;
+  width: 130px;
+  height: 65px;
 }
 
-.row {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.row input {
-  flex: 1;
-}
-
-.page {
-  display: none;
-}
-
-.visible {
-  display: block;
-}
-
-svg {
-  display: block;
-  width: 100%;
-}
-
-.led {
-  width: 60px;
-  height: 60px;
-  background: #334155;
-  border: 3px solid #64748b;
-  border-radius: 50%;
-  margin: 20px auto;
-}
-
-.led-on {
-  background: #22c55e;
-  border-color: #86efac;
-  box-shadow: 0 0 25px #22c55e;
-}
-
-.blink {
-  animation: blink 1s steps(1) infinite;
-}
-
-@keyframes blink {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: .15;
-  }
-}
-
-.clock-face {
-  max-width: 300px;
-  margin: 15px auto;
-}
-
-.clock-digital {
-  font-size: clamp(36px, 8vw, 64px);
+.status {
+  font-size: 24px;
   font-weight: bold;
-  color: #38bdf8;
-  font-variant-numeric: tabular-nums;
+  color: #facc15;
+  margin: 20px;
 }
 
-.field {
-  margin-bottom: 15px;
+.online {
+  color: #22c55e;
 }
 
-.field label {
-  display: block;
+.offline {
+  color: #ef4444;
+}
+
+.description {
   color: #94a3b8;
   font-size: 14px;
-  margin-bottom: 8px;
 }
-
-#alarmBanner {
-  display: none;
-  background: #7f1d1d;
-  border-radius: 10px;
-  padding: 15px;
-  margin-bottom: 15px;
-  text-align: center;
-}
-
-#message {
-  color: #94a3b8;
-  text-align: center;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
 </style>
 </head>
 
@@ -242,1366 +122,398 @@ svg {
 
 <div class="container">
 
-<h1>MINI SCADA V3.0</h1>
-
-<div class="subtitle">
-  STATION 01 | MONITORING & CONTROL
-</div>
-
-<!-- MQTT CONNECTION -->
+<h1>ESP32 MOTOR CONTROL</h1>
+<p>TB6612FNG MOTOR DRIVER</p>
 
 <div class="card">
 
-  <div id="mqttStatus" class="status">
-    MQTT: DISCONNECTED
-  </div>
+<h3>EMQX CLOUD MONITOR</h3>
 
-  <div id="espStatus" class="status">
-    ESP32: OFFLINE
-  </div>
-
-  <input
-    id="password"
-    type="password"
-    placeholder="MQTT Password"
-    autocomplete="off">
-
-  <button
-    id="connectBtn"
-    class="blue full"
-    onclick="connectMQTT()">
-    CONNECT MQTT
-  </button>
-
-  <p id="message"></p>
-
+<div id="cloudStatus" class="offline">
+OFFLINE
 </div>
 
-<!-- GLOBAL ALARM -->
-
-<div id="alarmBanner">
-
-  <h3>ALARM ACTIVE!</h3>
-
-  LED IS BLINKING
-
-  <button
-    class="red full remote"
-    onclick="send('alarm/action','stop')"
-    disabled>
-    STOP ALARM
-  </button>
-
-</div>
-
-<!-- PAGE NAVIGATION -->
-
-<div class="tabs">
-
-  <button
-    id="tab-control"
-    class="active"
-    onclick="showPage('control')">
-    CONTROL
-  </button>
-
-  <button
-    id="tab-clock"
-    class="gray"
-    onclick="showPage('clock')">
-    CLOCK
-  </button>
-
-  <button
-    id="tab-alarm"
-    class="gray"
-    onclick="showPage('alarm')">
-    ALARM
-  </button>
-
-</div>
-
-<!-- =========== PAGE 1 : CONTROL =========== -->
-
-<section id="control" class="page visible">
-
-<div class="grid">
-
-  <div class="card center">
-
-    <div class="label">ACTUAL VOLTAGE</div>
-
-    <div class="value">
-      <span id="voltage">--.--</span> V
-    </div>
-
-  </div>
-
-  <div class="card center">
-
-    <div class="label">SETPOINT</div>
-
-    <div class="value yellow">
-      <span id="spValue">--.--</span> V
-    </div>
-
-  </div>
-
-</div>
-
-<!-- VOLTAGE GAUGE -->
-
-<div class="card">
-
-  <h3 class="center">DC VOLTMETER</h3>
-
-  <svg viewBox="0 0 320 180">
-
-    <path
-      d="M40 150 A120 120 0 0 1 280 150"
-      fill="none"
-      stroke="#334155"
-      stroke-width="15"
-      stroke-linecap="round"/>
-
-    <path
-      id="gauge"
-      d="M40 150 A120 120 0 0 1 280 150"
-      fill="none"
-      stroke="#38bdf8"
-      stroke-width="15"
-      pathLength="100"
-      stroke-dasharray="0 100"
-      opacity="0"/>
-
-    <g id="gaugeScale"></g>
-
-    <line
-      id="spMarker"
-      stroke="#fbbf24"
-      stroke-width="4"
-      opacity="0"/>
-
-    <line
-      id="needle"
-      x1="160"
-      y1="150"
-      x2="75"
-      y2="150"
-      stroke="white"
-      stroke-width="4"
-      stroke-linecap="round"
-      opacity="0"/>
-
-    <circle
-      cx="160"
-      cy="150"
-      r="7"
-      fill="#38bdf8"/>
-
-  </svg>
-
-  <div class="label center">
-    Range: 0 - 12 V DC
-  </div>
-
-</div>
-
-<!-- SETPOINT -->
-
-<div class="card">
-
-  <h3>VOLTAGE SETPOINT</h3>
-
-  <div class="row">
-
-    <input
-      id="spInput"
-      type="number"
-      min="0"
-      max="12"
-      step="0.01"
-      inputmode="decimal"
-      placeholder="5.00"
-      oninput="render()">
-
-    <span>V</span>
-
-    <button
-      id="setBtn"
-      class="blue remote"
-      onclick="setVoltage()"
-      disabled>
-      SET
-    </button>
-
-  </div>
-
-</div>
-
-<!-- MODE -->
-
-<div class="card center">
-
-  <h3>CONTROL MODE</h3>
-
-  <div class="grid">
-
-    <button
-      id="autoBtn"
-      class="gray remote"
-      onclick="send('mode/set','auto')"
-      disabled>
-      AUTO
-    </button>
-
-    <button
-      id="manualBtn"
-      class="gray remote"
-      onclick="send('mode/set','manual')"
-      disabled>
-      MANUAL
-    </button>
-
-  </div>
-
-  <p>
-    MODE:
-    <strong id="modeText">UNKNOWN</strong>
-  </p>
-
-  <h2 id="voltageAlarm">NO DATA</h2>
-
-  <div id="comparison" class="label">
-    -- V
-  </div>
-
-</div>
-
-<!-- LED -->
-
-<div class="card center">
-
-  <h3>LED OUTPUT - GPIO23</h3>
-
-  <div id="ledLamp" class="led"></div>
-
-  <h2 id="ledText">UNKNOWN</h2>
-
-  <div class="grid">
-
-    <button
-      id="startBtn"
-      class="green remote"
-      onclick="send('led','1')"
-      disabled>
-      START
-    </button>
-
-    <button
-      id="stopBtn"
-      class="red remote"
-      onclick="send('led','0')"
-      disabled>
-      STOP
-    </button>
-
-  </div>
-
-</div>
-
-<!-- GRAPH -->
-
-<div class="card">
-
-  <h3>REALTIME VOLTAGE TREND</h3>
-
-  <svg viewBox="0 0 340 180">
-
-    <g stroke="#334155"
-       stroke-dasharray="4 4">
-
-      <line x1="30" y1="10" x2="330" y2="10"/>
-      <line x1="30" y1="50" x2="330" y2="50"/>
-      <line x1="30" y1="90" x2="330" y2="90"/>
-      <line x1="30" y1="130" x2="330" y2="130"/>
-      <line x1="30" y1="170" x2="330" y2="170"/>
-
-    </g>
-
-    <g fill="#94a3b8" font-size="10">
-
-      <text x="0" y="14">12V</text>
-      <text x="5" y="54">9V</text>
-      <text x="5" y="94">6V</text>
-      <text x="5" y="134">3V</text>
-      <text x="5" y="174">0V</text>
-
-    </g>
-
-    <line
-      id="spLine"
-      x1="30"
-      x2="330"
-      stroke="#fbbf24"
-      stroke-width="2"
-      stroke-dasharray="6 4"
-      opacity="0"/>
-
-    <polyline
-      id="graph"
-      stroke="#38bdf8"
-      stroke-width="2.5"
-      fill="none"
-      points=""/>
-
-  </svg>
-
-  <div class="label center">
-    Last 60 Samples | Blue: Vin | Yellow: SP
-  </div>
-
-</div>
-
-<button
-  class="blue full"
-  onclick="showPage('clock')">
-  NEXT PAGE - CLOCK
+<br>
+
+<input
+type="password"
+id="password"
+placeholder="กรอกรหัส MQTT">
+
+<button class="connect"
+id="mqttButton"
+onclick="connectMQTT()">
+CONNECT MQTT
 </button>
 
-</section>
+<h3>MOTOR COMMAND</h3>
 
-<!-- =========== PAGE 2 : CLOCK =========== -->
-
-<section id="clock" class="page">
-
-<div class="card center">
-
-  <h3>REAL-TIME CLOCK</h3>
-
-  <div class="label">
-    THAILAND TIME | UTC+7
-  </div>
-
-  <svg
-    class="clock-face"
-    viewBox="0 0 240 240">
-
-    <circle
-      cx="120"
-      cy="120"
-      r="112"
-      fill="#081321"
-      stroke="#475569"
-      stroke-width="3"/>
-
-    <g id="clockScale"></g>
-
-    <!-- HOUR HAND -->
-
-    <line
-      id="hourHand"
-      x1="120" y1="120"
-      x2="120" y2="67"
-      stroke="white"
-      stroke-width="7"
-      stroke-linecap="round"/>
-
-    <!-- MINUTE HAND -->
-
-    <line
-      id="minuteHand"
-      x1="120" y1="120"
-      x2="120" y2="42"
-      stroke="#38bdf8"
-      stroke-width="4"
-      stroke-linecap="round"/>
-
-    <!-- SECOND HAND -->
-
-    <line
-      id="secondHand"
-      x1="120" y1="135"
-      x2="120" y2="25"
-      stroke="#f87171"
-      stroke-width="2"/>
-
-    <circle
-      cx="120"
-      cy="120"
-      r="5"
-      fill="white"/>
-
-  </svg>
-
-  <div id="digitalClock" class="clock-digital">
-    --:--:--
-  </div>
-
-  <h3 id="dateText">--/--/----</h3>
-
-  <div id="dayText" class="label"></div>
-
-  <p id="clockMode" class="label">
-    Waiting for ESP32
-  </p>
-
+<div id="motorStatus" class="status">
+WAITING
 </div>
 
-<!-- TIME SETTING -->
+<p class="description">
+สถานะคำสั่งจาก ESP32
+</p>
+
+</div>
 
 <div class="card">
 
-  <h3>SET DATE & TIME</h3>
+<h3>USB MOTOR CONTROL</h3>
 
-  <div class="field">
-
-    <label>
-      Set Thailand date and time
-    </label>
-
-    <input
-      type="datetime-local"
-      id="clockInput"
-      step="1"
-      min="2020-01-01T00:00:00"
-      max="2099-12-31T23:59:59">
-
-  </div>
-
-  <button
-    class="gray full"
-    onclick="copyPhoneTime()">
-    COPY PHONE / PC TIME
-  </button>
-
-  <button
-    class="blue full remote"
-    onclick="setClock()"
-    disabled>
-    SET TIME
-  </button>
-
-  <button
-    class="green full remote"
-    onclick="send('clock/set','auto')"
-    disabled>
-    AUTO SYNC - NTP
-  </button>
-
-</div>
-
-<button
-  class="blue full"
-  onclick="showPage('alarm')">
-  NEXT PAGE - ALARM
+<button class="connect"
+id="usbButton"
+onclick="connectUSB()">
+CONNECT ESP32 USB
 </button>
 
-<button
-  class="gray full"
-  onclick="showPage('control')">
-  BACK TO CONTROL
+<div id="usbStatus" class="status">
+DISCONNECTED
+</div>
+
+<button class="key" id="W" disabled>
+W ▲
 </button>
 
-</section>
+<p>เดินหน้า</p>
 
-<!-- =========== PAGE 3 : ALARM =========== -->
-
-<section id="alarm" class="page">
-
-<div class="card center">
-
-  <h3>ALARM CLOCK</h3>
-
-  <div id="alarmDisplay"
-       class="clock-digital yellow">
-    --:--
-  </div>
-
-  <h3 id="alarmStatus">UNKNOWN</h3>
-
-  <p id="nextAlarm" class="label">
-    Next alarm: --
-  </p>
-
-  <div id="alarmLamp" class="led"></div>
-
-  <div id="alarmOutput" class="label">
-    LED GPIO23
-  </div>
-
-</div>
-
-<!-- ALARM SETTING -->
-
-<div class="card">
-
-  <h3>ALARM SETTING</h3>
-
-  <div class="field">
-
-    <label>Alarm time (HH:MM)</label>
-
-    <input
-      id="alarmInput"
-      type="time"
-      step="60"
-      value="15:00">
-
-  </div>
-
-  <div class="field">
-
-    <label>Blinking duration</label>
-
-    <select id="duration">
-
-      <option value="10">10 Seconds</option>
-      <option value="30">30 Seconds</option>
-      <option value="60" selected>1 Minute</option>
-      <option value="120">2 Minutes</option>
-      <option value="300">5 Minutes</option>
-
-    </select>
-
-  </div>
-
-  <div class="field">
-
-    <label>Repeat</label>
-
-    <select id="repeat">
-
-      <option value="once">Once</option>
-      <option value="daily" selected>Every Day</option>
-
-    </select>
-
-  </div>
-
-  <button
-    class="blue full remote"
-    onclick="setAlarm()"
-    disabled>
-    SET ALARM
-  </button>
-
-  <button
-    class="gray full remote"
-    onclick="send('alarm/action','disable')"
-    disabled>
-    DISABLE ALARM
-  </button>
-
-</div>
-
-<!-- ALARM TEST -->
-
-<div class="card">
-
-  <h3>ALARM CONTROL</h3>
-
-  <div class="grid">
-
-    <button
-      class="green remote"
-      onclick="send('alarm/action','test')"
-      disabled>
-      TEST ALARM
-    </button>
-
-    <button
-      class="red remote"
-      onclick="send('alarm/action','stop')"
-      disabled>
-      STOP ALARM
-    </button>
-
-  </div>
-
-  <p class="label center">
-    LED: 500 ms ON / 500 ms OFF
-  </p>
-
-</div>
-
-<button
-  class="gray full"
-  onclick="showPage('control')">
-  BACK TO CONTROL
+<button class="stop" id="stopButton">
+STOP
 </button>
 
-</section>
+<p>หยุด</p>
 
-<div class="subtitle">
-  MINI SCADA V3.0 | ESP32 IoT SYSTEM
+<button class="key" id="S" disabled>
+S ▼
+</button>
+
+<p>ถอยหลัง</p>
+
+<p class="description">
+กดค้างเพื่อหมุน ปล่อยเพื่อหยุด
+</p>
+
 </div>
 
 </div>
 
 <script>
 
-// ============ MQTT SETTINGS ============
+let client;
+let writer;
+let direction = "X";
+let lastMessage = 0;
+let sending = false;
+let ready = false;
 
 const broker =
-  "wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt";
+"wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt";
 
-const username = "esp32_led";
+const topic = "station01/bench/status";
 
-let client = null;
-let data = null;
-let lastReceived = 0;
-let history = [];
+const el = id => document.getElementById(id);
 
-let clockBase = 0;
-let clockReceived = 0;
-
-const $ = id => document.getElementById(id);
-
-const pad = n => String(n).padStart(2, "0");
-
-// ============ PAGE NAVIGATION ============
-
-function showPage(page) {
-
-  ["control", "clock", "alarm"].forEach(id => {
-
-    $(id).className =
-      id === page ? "page visible" : "page";
-
-    $("tab-" + id).className =
-      id === page ? "active" : "gray";
-  });
-
-  window.scrollTo(0, 0);
-}
-
-// ============ ONLINE CHECK ============
-
-function online() {
-
-  return Boolean(
-    client &&
-    client.connected &&
-    data &&
-    Date.now() - lastReceived < 5000
-  );
-}
-
-function clearData() {
-
-  data = null;
-  lastReceived = 0;
-  history = [];
-
-  $("graph").setAttribute("points", "");
-
-  render();
-}
-
-// ============ MQTT CONNECTION ============
+// MQTT สำหรับติดตามสถานะ
 
 function connectMQTT() {
 
-  const password = $("password").value;
+  const password = el("password").value;
 
   if (!password) {
-
-    alert("Enter MQTT password");
+    alert("กรุณาใส่รหัส MQTT");
     return;
   }
 
   if (typeof mqtt === "undefined") {
-
-    alert("MQTT library failed to load");
+    alert("โหลด MQTT ไม่สำเร็จ");
     return;
   }
 
-  const old = client;
-  client = null;
-
-  if (old) old.end(true);
-
-  clockBase = 0;
-
-  clearData();
-
-  $("mqttStatus").textContent =
-    "MQTT: CONNECTING...";
-
-  $("mqttStatus").style.color = "#fbbf24";
-
-  $("connectBtn").disabled = true;
+  el("mqttButton").disabled = true;
+  el("cloudStatus").textContent = "CONNECTING...";
 
   client = mqtt.connect(broker, {
-
-    clientId:
-      "SCADA3_" +
-      Math.random().toString(16).slice(2),
-
-    username: username,
+    username: "esp32_led",
     password: password,
-
-    clean: true,
-    protocolVersion: 4,
-
-    reconnectPeriod: 3000,
-    connectTimeout: 10000,
-    keepalive: 30,
-
-    queueQoSZero: false
+    clientId: "Monitor_" +
+      Math.random().toString(16).slice(2),
+    reconnectPeriod: 0,
+    connectTimeout: 10000
   });
 
-  $("password").value = "";
+  el("password").value = "";
 
-  const current = client;
+  client.on("connect", function() {
 
-  client.on("connect", () => {
+    el("cloudStatus").textContent = "ONLINE";
+    el("cloudStatus").className = "online";
 
-    if (client !== current) return;
-
-    clearData();
-
-    $("mqttStatus").textContent =
-      "MQTT: CONNECTED";
-
-    $("mqttStatus").style.color = "#4ade80";
-
-    $("connectBtn").disabled = false;
-
-    client.subscribe(
-      [
-        "station01/dashboard",
-        "station01/status"
-      ],
-
-      {qos: 0},
-
-      (err, granted) => {
-
-        if (err || !granted ||
-            granted.some(x => x.qos >= 128)) {
-
-          $("message").textContent =
-            "Check EMQX topic permissions";
-        }
+    client.subscribe(topic, function(err, granted) {
+      if (err || granted?.[0]?.qos === 128) {
+        el("motorStatus").textContent =
+          "SUBSCRIBE ERROR";
       }
-    );
-  });
-
-  client.on("message", (topic, payload, packet) => {
-
-    if (client !== current) return;
-
-    const message = payload.toString();
-
-    if (topic === "station01/status") {
-
-      if (message === "offline") {
-        clearData();
-      }
-
-      return;
-    }
-
-    if (topic !== "station01/dashboard" ||
-        packet.retain) return;
-
-    try {
-
-      const incoming = JSON.parse(message);
-
-      if (!Number.isFinite(incoming.voltage) ||
-          !Number.isFinite(incoming.sp) ||
-          !Number.isFinite(incoming.epoch) ||
-          !Number.isFinite(incoming.alarmMinute) ||
-          !Number.isFinite(incoming.duration)) {
-
-        return;
-      }
-
-      data = incoming;
-
-      lastReceived = Date.now();
-
-      if (data.epoch > 0) {
-
-        clockBase = data.epoch * 1000;
-        clockReceived = performance.now();
-      }
-
-      history.push(data.voltage);
-
-      if (history.length > 60) {
-        history.shift();
-      }
-
-      updateGraph();
-      render();
-
-    } catch (error) {
-
-      console.log(error);
-    }
-  });
-
-  client.on("close", () => {
-
-    if (client !== current) return;
-
-    $("mqttStatus").textContent =
-      "MQTT: DISCONNECTED";
-
-    $("mqttStatus").style.color = "#f87171";
-
-    $("connectBtn").disabled = false;
-
-    clearData();
-  });
-
-  client.on("error", error => {
-
-    if (client !== current) return;
-
-    $("mqttStatus").textContent =
-      "MQTT: CONNECTION ERROR";
-
-    $("mqttStatus").style.color = "#f87171";
-
-    $("connectBtn").disabled = false;
-
-    console.log(error);
-  });
-}
-
-// ============ SEND MQTT COMMAND ============
-
-function send(topic, value) {
-
-  if (!online()) {
-
-    alert("ESP32 is offline");
-    return;
-  }
-
-  $("message").textContent =
-    "Sending command...";
-
-  client.publish(
-
-    "station01/" + topic,
-
-    String(value),
-
-    {
-      qos: 0,
-      retain: false
-    },
-
-    error => {
-
-      $("message").textContent =
-        error
-        ? "Send failed"
-        : "Sent - check ESP32 reported state";
-    }
-  );
-}
-
-// ============ SET VOLTAGE ============
-
-function validSP() {
-
-  const input = $("spInput");
-
-  return input.value !== "" &&
-         input.checkValidity() &&
-         Number.isFinite(Number(input.value));
-}
-
-function setVoltage() {
-
-  if (!validSP()) {
-
-    alert("Enter 0 - 12 V");
-    return;
-  }
-
-  send(
-    "setpoint/set",
-    Number($("spInput").value).toFixed(2)
-  );
-}
-
-// ============ ANALOG GAUGE SCALE ============
-
-for (let i = 0; i <= 12; i++) {
-
-  const a = Math.PI + i / 12 * Math.PI;
-
-  const x1 = 160 + 100 * Math.cos(a);
-  const y1 = 150 + 100 * Math.sin(a);
-
-  const x2 = 160 + 108 * Math.cos(a);
-  const y2 = 150 + 108 * Math.sin(a);
-
-  $("gaugeScale").innerHTML += `
-    <line
-      x1="${x1}" y1="${y1}"
-      x2="${x2}" y2="${y2}"
-      stroke="#94a3b8"
-      stroke-width="2"/>
-  `;
-
-  if (i % 3 === 0) {
-
-    const x = 160 + 85 * Math.cos(a);
-    const y = 154 + 85 * Math.sin(a);
-
-    $("gaugeScale").innerHTML += `
-      <text
-        x="${x}" y="${y}"
-        fill="#94a3b8"
-        font-size="12"
-        text-anchor="middle">${i}</text>
-    `;
-  }
-}
-
-// ============ UPDATE GAUGE ============
-
-function updateGauge() {
-
-  const v =
-    Math.max(0, Math.min(12, data.voltage));
-
-  const a = Math.PI + v / 12 * Math.PI;
-
-  $("gauge").setAttribute(
-    "stroke-dasharray",
-    `${v / 12 * 100} 100`
-  );
-
-  $("gauge").setAttribute(
-    "stroke",
-    data.voltage > data.sp
-    ? "#f87171" : "#38bdf8"
-  );
-
-  $("needle").setAttribute(
-    "x2", 160 + 85 * Math.cos(a)
-  );
-
-  $("needle").setAttribute(
-    "y2", 150 + 85 * Math.sin(a)
-  );
-
-  const b = Math.PI + data.sp / 12 * Math.PI;
-
-  $("spMarker").setAttribute(
-    "x1", 160 + 110 * Math.cos(b)
-  );
-
-  $("spMarker").setAttribute(
-    "y1", 150 + 110 * Math.sin(b)
-  );
-
-  $("spMarker").setAttribute(
-    "x2", 160 + 132 * Math.cos(b)
-  );
-
-  $("spMarker").setAttribute(
-    "y2", 150 + 132 * Math.sin(b)
-  );
-
-  ["needle", "gauge", "spMarker"].forEach(id => {
-    $(id).setAttribute("opacity", "1");
-  });
-}
-
-// ============ UPDATE GRAPH ============
-
-function updateGraph() {
-
-  const points = history.map((v, i) => {
-
-    const x = 30 + i / 59 * 300;
-
-    const y =
-      170 - Math.max(0, Math.min(12, v))
-      / 12 * 160;
-
-    return `${x},${y}`;
-  });
-
-  $("graph").setAttribute(
-    "points", points.join(" ")
-  );
-}
-
-// ============ THAILAND CLOCK ============
-
-function thaiDate(epochMs) {
-
-  return new Date(
-    epochMs + 7 * 3600 * 1000
-  );
-}
-
-function currentClock() {
-
-  if (!clockBase) {
-    return Date.now();
-  }
-
-  return clockBase +
-    (performance.now() - clockReceived);
-}
-
-// ============ CREATE CLOCK SCALE ============
-
-for (let i = 0; i < 60; i++) {
-
-  const a = i * Math.PI / 30;
-
-  const r = i % 5 === 0 ? 96 : 103;
-
-  $("clockScale").innerHTML += `
-    <line
-      x1="${120 + r * Math.sin(a)}"
-      y1="${120 - r * Math.cos(a)}"
-      x2="${120 + 108 * Math.sin(a)}"
-      y2="${120 - 108 * Math.cos(a)}"
-      stroke="#94a3b8"
-      stroke-width="${i % 5 === 0 ? 3 : 1}"/>
-  `;
-}
-
-for (let i = 1; i <= 12; i++) {
-
-  const a = i * Math.PI / 6;
-
-  $("clockScale").innerHTML += `
-    <text
-      x="${120 + 80 * Math.sin(a)}"
-      y="${126 - 80 * Math.cos(a)}"
-      fill="white"
-      font-size="17"
-      text-anchor="middle">${i}</text>
-  `;
-}
-
-// ============ UPDATE CLOCK ============
-
-function updateClock() {
-
-  const d = thaiDate(currentClock());
-
-  const h = d.getUTCHours();
-  const m = d.getUTCMinutes();
-  const s = d.getUTCSeconds();
-
-  $("digitalClock").textContent =
-    `${pad(h)}:${pad(m)}:${pad(s)}`;
-
-  $("dateText").textContent =
-    `${pad(d.getUTCDate())}/` +
-    `${pad(d.getUTCMonth() + 1)}/` +
-    d.getUTCFullYear();
-
-  const days = [
-    "SUNDAY", "MONDAY", "TUESDAY",
-    "WEDNESDAY", "THURSDAY",
-    "FRIDAY", "SATURDAY"
-  ];
-
-  $("dayText").textContent =
-    days[d.getUTCDay()];
-
-  const hourAngle =
-    (h % 12 + m / 60 + s / 3600) * 30;
-
-  const minuteAngle =
-    (m + s / 60) * 6;
-
-  const secondAngle = s * 6;
-
-  $("hourHand").setAttribute(
-    "transform",
-    `rotate(${hourAngle} 120 120)`
-  );
-
-  $("minuteHand").setAttribute(
-    "transform",
-    `rotate(${minuteAngle} 120 120)`
-  );
-
-  $("secondHand").setAttribute(
-    "transform",
-    `rotate(${secondAngle} 120 120)`
-  );
-
-  if (online() && clockBase) {
-
-    $("clockMode").textContent =
-      data.offset === 0
-      ? "ESP32 CLOCK - NTP AUTO"
-      : "ESP32 CLOCK - MANUAL OFFSET";
-  }
-
-  else if (clockBase) {
-
-    $("clockMode").textContent =
-      "OFFLINE - ESTIMATED CLOCK";
-  }
-
-  else {
-
-    $("clockMode").textContent =
-      "PHONE / PC CLOCK - ESP32 NOT SYNCED";
-  }
-}
-
-// ============ COPY PHONE TIME ============
-
-function copyPhoneTime() {
-
-  const d = thaiDate(Date.now());
-
-  $("clockInput").value =
-    d.toISOString().slice(0, 19);
-}
-
-// ============ MANUAL CLOCK SETTING ============
-
-function setClock() {
-
-  const input = $("clockInput");
-
-  if (!input.value || !input.checkValidity()) {
-
-    alert("Enter valid date and time");
-    return;
-  }
-
-  // Interpret input as Thailand time.
-
-  const epoch = Math.floor(
-    Date.parse(input.value + "+07:00") / 1000
-  );
-
-  if (!Number.isFinite(epoch)) {
-
-    alert("Invalid time");
-    return;
-  }
-
-  send("clock/set", epoch);
-}
-
-// ============ ALARM SETTING ============
-
-function setAlarm() {
-
-  const time = $("alarmInput").value;
-
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-
-    alert("Enter alarm time");
-    return;
-  }
-
-  const duration = $("duration").value;
-  const repeat = $("repeat").value;
-
-  send(
-    "alarm/set",
-    `${time},${duration},${repeat}`
-  );
-}
-
-// ============ DISPLAY EVERYTHING ============
-
-function render() {
-
-  const ready = online();
-
-  $("espStatus").textContent =
-    ready ? "ESP32: ONLINE" : "ESP32: OFFLINE";
-
-  $("espStatus").style.color =
-    ready ? "#4ade80" : "#f87171";
-
-  document.querySelectorAll(".remote")
-    .forEach(button => {
-
-      button.disabled = !ready;
     });
 
-  $("setBtn").disabled =
-    !ready || !validSP();
+  });
 
-  $("startBtn").disabled =
-    !ready || data.mode !== "manual" ||
-    Boolean(data.ringing);
+  client.on("message", function(t, message) {
 
-  $("stopBtn").disabled =
-    !ready || data.mode !== "manual" ||
-    Boolean(data.ringing);
+    if (t !== topic) return;
 
-  if (!ready) {
+    lastMessage = Date.now();
 
-    $("voltage").textContent = "--.--";
-    $("spValue").textContent = "--.--";
+    const data = message.toString();
 
-    $("modeText").textContent = "UNKNOWN";
+    if (data === "W") {
+      el("motorStatus").textContent = "FORWARD";
+      el("motorStatus").style.color = "#22c55e";
+    }
 
-    $("autoBtn").className = "gray remote";
-    $("manualBtn").className = "gray remote";
+    else if (data === "S") {
+      el("motorStatus").textContent = "REVERSE";
+      el("motorStatus").style.color = "#38bdf8";
+    }
 
-    $("voltageAlarm").textContent = "NO DATA";
-    $("voltageAlarm").style.color = "#94a3b8";
-    $("comparison").textContent = "-- V";
+    else if (data === "X") {
+      el("motorStatus").textContent = "STOP";
+      el("motorStatus").style.color = "#facc15";
+    }
 
-    $("ledText").textContent = "UNKNOWN";
-    $("ledLamp").className = "led";
+    else {
+      el("motorStatus").textContent = "OFFLINE";
+      el("motorStatus").style.color = "#ef4444";
+    }
 
-    $("alarmStatus").textContent = "UNKNOWN";
-    $("alarmDisplay").textContent = "--:--";
-    $("alarmLamp").className = "led";
-    $("alarmOutput").textContent = "No live data";
-    $("nextAlarm").textContent = "Next alarm: --";
+  });
 
-    $("alarmBanner").style.display = "none";
+  client.on("error", function(error) {
+    console.log(error);
+    el("motorStatus").textContent = "MQTT ERROR";
+  });
 
-    ["needle", "gauge", "spMarker", "spLine"]
-      .forEach(id => {
+  client.on("close", function() {
 
-        $(id).setAttribute("opacity", "0");
-      });
+    el("cloudStatus").textContent = "OFFLINE";
+    el("cloudStatus").className = "offline";
+    el("mqttButton").disabled = false;
+    el("motorStatus").textContent = "NO DATA";
+    lastMessage = 0;
 
+  });
+
+}
+
+setInterval(function() {
+
+  if (lastMessage &&
+      Date.now() - lastMessage > 4000) {
+
+    el("motorStatus").textContent = "NO DATA";
+    el("motorStatus").style.color = "#ef4444";
+
+  }
+
+}, 500);
+
+// เชื่อมต่อ USB
+
+async function connectUSB() {
+
+  if (!navigator.serial) {
+    alert("กรุณาใช้ Chrome หรือ Edge บนคอมพิวเตอร์");
     return;
   }
 
-  // VOLTAGE
+  try {
 
-  $("voltage").textContent =
-    data.voltage.toFixed(2);
+    const port = await navigator.serial.requestPort();
 
-  $("spValue").textContent =
-    data.sp.toFixed(2);
+    await port.open({
+      baudRate: 115200
+    });
 
-  const high = data.voltage > data.sp;
+    writer = port.writable.getWriter();
 
-  $("voltageAlarm").textContent =
-    high ? "OVERVOLTAGE" : "NORMAL";
+    el("usbButton").disabled = true;
+    el("usbStatus").textContent = "INITIALIZING";
 
-  $("voltageAlarm").style.color =
-    high ? "#f87171" : "#4ade80";
+    port.addEventListener("disconnect", usbLost);
 
-  $("comparison").textContent =
-    data.voltage.toFixed(2) +
-    (high ? " > " : " <= ") +
-    data.sp.toFixed(2) + " V";
+    setTimeout(function() {
 
-  $("modeText").textContent =
-    data.mode.toUpperCase();
+      if (!writer) return;
 
-  $("autoBtn").className =
-    data.mode === "auto"
-    ? "active remote" : "gray remote";
+      ready = true;
+      el("W").disabled = false;
+      el("S").disabled = false;
 
-  $("manualBtn").className =
-    data.mode === "manual"
-    ? "active remote" : "gray remote";
+      stopMotor();
 
-  // GAUGE
+    }, 2000);
 
-  updateGauge();
+  } catch (error) {
 
-  const y = 170 - data.sp / 12 * 160;
+    alert("เชื่อมต่อไม่ได้ กรุณาปิด Serial Monitor ก่อน");
 
-  $("spLine").setAttribute("y1", y);
-  $("spLine").setAttribute("y2", y);
-  $("spLine").setAttribute("opacity", "1");
-
-  // LED OUTPUT
-
-  $("ledLamp").className =
-    data.ringing ? "led led-on blink" :
-    data.led ? "led led-on" : "led";
-
-  $("ledText").textContent =
-    data.ringing ? "ALARM BLINKING" :
-    data.led ? "ON" : "OFF";
-
-  // ALARM STATUS
-
-  $("alarmDisplay").textContent =
-    pad(Math.floor(data.alarmMinute / 60)) +
-    ":" + pad(data.alarmMinute % 60);
-
-  $("alarmStatus").textContent =
-    data.ringing ? "ALARM ACTIVE!" :
-    data.enabled ? "ENABLED" : "DISABLED";
-
-  $("alarmStatus").style.color =
-    data.ringing ? "#f87171" :
-    data.enabled ? "#4ade80" : "#94a3b8";
-
-  $("alarmLamp").className =
-    data.ringing
-    ? "led led-on blink"
-    : "led";
-
-  $("alarmOutput").textContent =
-    data.ringing
-    ? "GPIO23 - BLINKING"
-    : "Standby";
-
-  $("alarmBanner").style.display =
-    data.ringing ? "block" : "none";
-
-  if (data.next > 0 && data.enabled) {
-
-    const d = thaiDate(data.next * 1000);
-
-    $("nextAlarm").textContent =
-      "Next alarm: " +
-      pad(d.getUTCDate()) + "/" +
-      pad(d.getUTCMonth() + 1) + " " +
-      pad(d.getUTCHours()) + ":" +
-      pad(d.getUTCMinutes()) +
-      " | " + data.duration + "s | " +
-      (data.daily ? "Daily" : "Once");
   }
 
-  else {
-
-    $("nextAlarm").textContent =
-      "Next alarm: --";
-  }
 }
 
-// ============ REAL-TIME UPDATE ============
+function usbLost() {
 
-setInterval(() => {
+  writer = null;
+  ready = false;
+  direction = "X";
 
-  if (data &&
-      Date.now() - lastReceived >= 5000) {
+  el("W").disabled = true;
+  el("S").disabled = true;
 
-    clearData();
+  el("W").classList.remove("active");
+  el("S").classList.remove("active");
+
+  el("usbStatus").textContent = "USB DISCONNECTED";
+
+}
+
+async function sendUSB() {
+
+  if (!writer || sending) return;
+
+  const command = direction;
+  sending = true;
+
+  try {
+
+    await writer.write(
+      new TextEncoder().encode(command)
+    );
+
+  } catch (error) {
+
+    usbLost();
+
+  } finally {
+
+    sending = false;
+
+    if (writer && command !== direction) {
+      sendUSB();
+    }
+
   }
 
-  updateClock();
-  render();
+}
 
-}, 250);
+function runMotor(key) {
 
-copyPhoneTime();
-updateClock();
-render();
+  if (!ready) return;
+
+  if (direction !== "X" && direction !== key) {
+    stopMotor();
+    return;
+  }
+
+  direction = key;
+
+  el("W").classList.toggle("active", key === "W");
+  el("S").classList.toggle("active", key === "S");
+
+  el("usbStatus").textContent =
+    key === "W" ? "FORWARD" : "REVERSE";
+
+  sendUSB();
+
+}
+
+function stopMotor() {
+
+  direction = "X";
+
+  el("W").classList.remove("active");
+  el("S").classList.remove("active");
+
+  if (ready) {
+    el("usbStatus").textContent = "STOP";
+  }
+
+  sendUSB();
+
+}
+
+// อ่านคีย์บอร์ด
+
+window.addEventListener("keydown", function(e) {
+
+  if (e.target.tagName === "INPUT") return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+  if (["KeyW", "KeyS", "Space"].includes(e.code)) {
+    e.preventDefault();
+  }
+
+  if (e.repeat) return;
+
+  if (e.code === "KeyW") runMotor("W");
+  if (e.code === "KeyS") runMotor("S");
+  if (e.code === "Space") stopMotor();
+
+});
+
+window.addEventListener("keyup", function(e) {
+
+  if (e.code === "KeyW" ||
+      e.code === "KeyS" ||
+      e.code === "Space") {
+
+    stopMotor();
+
+  }
+
+});
+
+// ปุ่มบนหน้าจอ
+
+["W", "S"].forEach(function(key) {
+
+  const button = el(key);
+
+  button.addEventListener("pointerdown", function(e) {
+
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    runMotor(key);
+
+  });
+
+  button.addEventListener("lostpointercapture", stopMotor);
+
+});
+
+el("stopButton").onclick = stopMotor;
+
+window.addEventListener("pointerup", stopMotor);
+window.addEventListener("pointercancel", stopMotor);
+window.addEventListener("blur", stopMotor);
+window.addEventListener("pagehide", stopMotor);
+
+document.addEventListener(
+  "visibilitychange",
+  stopMotor
+);
+
+el("password").addEventListener("focus", stopMotor);
+
+setInterval(function() {
+
+  if (direction !== "X") {
+    sendUSB();
+  }
+
+}, 80);
 
 </script>
+
 </body>
 </html>
