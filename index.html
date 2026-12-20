@@ -1,616 +1,145 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="th">
-
-<head>
-
-<meta charset="UTF-8">
-
-<meta name="viewport"
-content="width=device-width, initial-scale=1.0">
-
-<title>ESP32 LED DIMMER</title>
-
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TB6612FNG • ทดสอบแรงดัน</title>
 <style>
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  background: #080f1d;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
-  margin: 0;
-}
-
-.container {
-  max-width: 520px;
-  margin: auto;
-  padding: 20px;
-}
-
-.card {
-  background: #142137;
-  border: 1px solid #334155;
-  border-radius: 20px;
-  padding: 22px;
-  margin-bottom: 20px;
-}
-
-h1 {
-  color: #38bdf8;
-}
-
-h3 {
-  color: #cbd5e1;
-}
-
-input[type=password] {
-  width: 95%;
-  padding: 16px;
-  border: 1px solid #475569;
-  border-radius: 12px;
-  background: #080f1d;
-  color: white;
-  font-size: 18px;
-}
-
-button {
-  padding: 18px;
-  margin: 8px;
-  border: none;
-  border-radius: 14px;
-  color: white;
-  font-weight: bold;
-  font-size: 20px;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.4;
-}
-
-.connect {
-  background: #0284c7;
-  width: 95%;
-}
-
-.on {
-  background: #16a34a;
-  width: 40%;
-}
-
-.off {
-  background: #dc2626;
-  width: 40%;
-}
-
-.preset {
-  background: #334155;
-  width: 25%;
-}
-
-.status {
-  font-size: 24px;
-  font-weight: bold;
-  color: #facc15;
-  margin: 15px;
-}
-
-#lamp {
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  background: #334155;
-  border: 2px solid #64748b;
-  margin: 30px auto;
-}
-
-#value {
-  color: #38bdf8;
-  font-size: 55px;
-  font-weight: bold;
-}
-
-input[type=range] {
-  width: 100%;
-  height: 45px;
-  accent-color: #38bdf8;
-}
-
-#pwm {
-  color: #22c55e;
-  font-size: 28px;
-}
-
-#debug {
-  background: #080f1d;
-  border-radius: 12px;
-  padding: 15px;
-  color: #22c55e;
-  overflow-wrap: anywhere;
-}
-
+*{box-sizing:border-box}
+body{background:#091528;color:white;font:17px/1.5 system-ui;margin:4vh auto;width:min(92%,590px)}
+section{background:#15263d;border:1px solid #304660;border-radius:20px;padding:20px;margin:14px 0}
+h1{margin:4px 0;font-size:29px}small{color:#b4c9de}strong{color:#ffd083}
+input,button{width:100%;font:inherit;padding:13px;border:0;border-radius:12px;margin:5px 0}
+input{background:#091528;color:white;accent-color:#63dfc8}
+button{background:#63dfc8;color:#061a28;font-weight:bold;touch-action:manipulation}
+button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#stop{background:#c7384f;color:white}output{display:block;color:#80eedb;margin:8px 0}
+#duty{font-size:34px}#presets button{padding:12px 3px;background:#334f71;color:white}
+#bar{width:100%;accent-color:#63dfc8}#note{color:#ffd083}
 </style>
-
-</head>
-
-<body>
-
-<div class="container">
-
-<h1>ESP32 LED DIMMER</h1>
-
-<p>INTERNET CONTROL V1.0</p>
-
-<div class="card">
-
-<h3>EMQX CLOUD</h3>
-
-<div id="cloud" class="status">
-OFFLINE
+<small>STATION 01　/　TB6612FNG</small>
+<h1>ทดสอบแรงดัน AO1–AO2</h1>
+<strong>ถอดมอเตอร์ออกก่อนวัด • ตั้งมิเตอร์ที่ V⎓</strong>
+<section>
+<form id="login">
+<input id="user" value="esp32_led" required autocapitalize="none" aria-label="ชื่อผู้ใช้ MQTT">
+<input id="pw" type="password" required placeholder="รหัสผ่าน MQTT" autocomplete="off">
+<button id="connect">เชื่อมต่อ MQTT</button>
+</form>
+<output id="link">ยังไม่เชื่อมต่อ</output>
+<button id="exit" hidden>ตัดการเชื่อมต่อ</button>
+</section>
+<section>
+<div>ตั้งค่า Duty <output id="duty">100%</output></div>
+<input id="slider" type="range" min="1" max="100" value="100" aria-label="Duty">
+<div id="presets">
+<button>25%</button><button>50%</button><button>75%</button><button>100%</button>
 </div>
-
-<input
-type="password"
-id="password"
-placeholder="กรอกรหัส MQTT">
-
-<button
-class="connect"
-id="connect"
-onclick="connectMQTT()">
-CONNECT MQTT
-</button>
-
-<h3>ESP32 STATUS</h3>
-
-<div id="device" class="status">
-WAITING
-</div>
-
-</div>
-
-<div class="card">
-
-<h3>LED BRIGHTNESS</h3>
-
-<div id="lamp"></div>
-
-<div id="value">0%</div>
-
-<input
-type="range"
-id="slider"
-min="0"
-max="100"
-step="1"
-value="0"
-disabled>
-
-<p>เลื่อนเพื่อปรับความสว่าง</p>
-
-<button
-class="on control"
-onclick="setLED(100)"
-disabled>
-ON
-</button>
-
-<button
-class="off control"
-onclick="setLED(0)"
-disabled>
-OFF
-</button>
-
-<br>
-
-<button
-class="preset control"
-onclick="setLED(25)"
-disabled>
-25%
-</button>
-
-<button
-class="preset control"
-onclick="setLED(50)"
-disabled>
-50%
-</button>
-
-<button
-class="preset control"
-onclick="setLED(75)"
-disabled>
-75%
-</button>
-
-</div>
-
-<div class="card">
-
-<h3>ESP32 FEEDBACK</h3>
-
-<div id="feedback" class="status">
-NO DATA
-</div>
-
-<div id="pwm">
-PWM = --
-</div>
-
-<h3>LAST MESSAGE</h3>
-
-<div id="debug">
-WAITING
-</div>
-
-</div>
-
-</div>
-
+<output id="estimate"></output>
+<small>ค่าเฉลี่ยตามทฤษฎีเมื่อ VM = 6 V อ่านค่าจริงจากมิเตอร์</small>
+<button id="start" disabled>เริ่มวัด 5 วินาที</button>
+<button id="stop" disabled>หยุด / STANDBY</button>
+</section>
+<section>
+<small>สถานะที่ ESP32 รายงาน</small>
+<output id="board">รอข้อมูล</output>
+<progress id="bar" value="0" max="5000"></progress>
+<output id="note"></output>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
-
-// =====================================
-// MQTT SETTINGS
-// =====================================
-
-const HOST =
-"wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt";
-
-const USER = "esp32_led";
-
-const CMD = "station01/led/pwm";
-
-const STATE = "station01/led/brightness";
-
-const ONLINE = "station01/led/online";
-
-const el = id => document.getElementById(id);
-
-let client;
-
-let lastMessage = 0;
-
-let timer;
-
-let firstData = true;
-
-// =====================================
-// ENABLE CONTROL
-// =====================================
-
-function enableControl(value) {
-
-  el("slider").disabled = !value;
-
-  document.querySelectorAll(".control")
-  .forEach(function(button) {
-
-    button.disabled = !value;
-
-  });
-
+const $=id=>document.getElementById(id)
+const CMD='station01/meter/cmd',STATE='station01/meter/state'
+let client,key='',last=0,running=false,pending=0,sub=false,stopping=false
+function show(){
+ const duty=Number($('slider').value),pwm=Math.round(duty*255/100)
+ $('duty').textContent=duty+'%'
+ $('estimate').textContent='PWM '+pwm+'/255  ·  คาดว่า '+(6*pwm/255).toFixed(2)+' V'
 }
-
-// =====================================
-// LED DISPLAY
-// =====================================
-
-function displayLED(value) {
-
-  let level = value / 100;
-
-  if (value === 0) {
-
-    el("lamp").style.background = "#334155";
-
-    el("lamp").style.boxShadow = "none";
-
-  }
-
-  else {
-
-    el("lamp").style.background =
-      "rgba(255,220,30," + level + ")";
-
-    el("lamp").style.boxShadow =
-      "0 0 " +
-      (level * 80) +
-      "px rgba(255,220,30," +
-      level + ")";
-
-  }
-
+$('slider').oninput=show
+for(const b of $('presets').children)b.onclick=()=>{
+ $('slider').value=parseInt(b.textContent);show()
 }
-
-// =====================================
-// OFFLINE
-// =====================================
-
-function deviceOffline() {
-
-  clearTimeout(timer);
-
-  enableControl(false);
-
-  lastMessage = 0;
-
-  firstData = true;
-
-  el("device").innerText = "OFFLINE";
-
-  el("device").style.color = "#ef4444";
-
-  el("feedback").innerText = "NO DATA";
-
-  el("pwm").innerText = "PWM = --";
-
-  el("lamp").style.background = "#334155";
-
-  el("lamp").style.boxShadow = "none";
-
+show()
+function refresh(){
+ $('start').disabled=!sub||!key||running||!!pending||document.hidden
+ $('stop').disabled=!client?.connected
 }
-
-// =====================================
-// CONNECT MQTT
-// =====================================
-
-function connectMQTT() {
-
-  const password = el("password").value;
-
-  if (!password) {
-
-    alert("กรุณาใส่รหัส MQTT");
-
-    return;
-
-  }
-
-  if (typeof mqtt === "undefined") {
-
-    alert("โหลด MQTT ไม่สำเร็จ");
-
-    return;
-
-  }
-
-  el("connect").disabled = true;
-
-  el("cloud").innerText = "CONNECTING...";
-
-  client = mqtt.connect(HOST, {
-
-    username: USER,
-
-    password: password,
-
-    clientId:
-      "LED_WEB_" +
-      Math.random().toString(16).slice(2),
-
-    reconnectPeriod: 3000,
-
-    connectTimeout: 10000,
-
-    clean: true,
-
-    queueQoSZero: false
-
-  });
-
-  el("password").value = "";
-
-  client.on("connect", function() {
-
-    el("cloud").innerText = "ONLINE";
-
-    el("cloud").style.color = "#22c55e";
-
-    el("debug").innerText = "MQTT Connected";
-
-    client.subscribe(
-      [STATE, ONLINE],
-      { qos: 0 },
-      function(err, granted) {
-
-        if (
-          err ||
-          !granted ||
-          granted.some(g => g.qos >= 128)
-        ) {
-
-          el("debug").innerText =
-            "Subscribe failed";
-
-        }
-
-      }
-    );
-
-  });
-
-  client.on(
-    "message",
-    function(topic, message) {
-
-      const data = message.toString();
-
-      if (topic === ONLINE) {
-
-        if (data === "OFFLINE") {
-
-          deviceOffline();
-
-        }
-
-        return;
-
-      }
-
-      if (topic !== STATE) return;
-
-      if (!/^\d{1,3}$/.test(data)) return;
-
-      const value = Number(data);
-
-      if (value > 100) return;
-
-      lastMessage = Date.now();
-
-      enableControl(true);
-
-      el("device").innerText = "ONLINE";
-
-      el("device").style.color = "#22c55e";
-
-      el("feedback").innerText =
-        value + "%";
-
-      el("pwm").innerText =
-        "PWM = " +
-        Math.round(value * 255 / 100);
-
-      el("debug").innerText =
-        "ESP32 RX : " + value + "%";
-
-      displayLED(value);
-
-      if (firstData) {
-
-        el("slider").value = value;
-
-        el("value").innerText =
-          value + "%";
-
-        firstData = false;
-
-      }
-
-    }
-  );
-
-  client.on("error", function(error) {
-
-    el("debug").innerText =
-      "MQTT ERROR : " + error.message;
-
-  });
-
-  client.on("close", function() {
-
-    el("cloud").innerText = "OFFLINE";
-
-    el("cloud").style.color = "#ef4444";
-
-    deviceOffline();
-
-  });
-
-  client.on("reconnect", function() {
-
-    el("cloud").innerText = "RECONNECTING";
-
-    el("cloud").style.color = "#facc15";
-
-  });
-
+function stop(){
+ if(client?.connected){
+  client.publish(CMD,'STOP',{qos:0,retain:false})
+  stopping=true;pending=performance.now()+2500
+  $('note').textContent='ส่งคำสั่งหยุดแล้ว รอการยืนยัน'
+ }
+ refresh()
 }
-
-// =====================================
-// SEND BRIGHTNESS
-// =====================================
-
-function setLED(value) {
-
-  clearTimeout(timer);
-
-  if (!client || !client.connected) {
-
-    return;
-
-  }
-
-  value = Math.max(
-    0,
-    Math.min(100, Number(value))
-  );
-
-  el("slider").value = value;
-
-  el("value").innerText = value + "%";
-
-  client.publish(
-
-    CMD,
-
-    String(value),
-
-    {
-      qos: 0,
-      retain: false
-    }
-
-  );
-
+function lost(){
+ key='';running=false;pending=0;stopping=false
+ $('board').textContent='ไม่มีข้อมูลจาก ESP32'
+ $('bar').value=0;refresh()
 }
-
-// =====================================
-// SLIDER CONTROL
-// =====================================
-
-el("slider").addEventListener(
-  "input",
-  function() {
-
-    const value = Number(this.value);
-
-    el("value").innerText = value + "%";
-
-    clearTimeout(timer);
-
-    timer = setTimeout(function() {
-
-      setLED(value);
-
-    }, 60);
-
+$('login').onsubmit=e=>{
+ e.preventDefault()
+ if(!window.mqtt){$('link').textContent='โหลด MQTT.js ไม่สำเร็จ ลองโหลดหน้าใหม่';return}
+ $('connect').disabled=true
+ $('link').textContent='กำลังเชื่อมต่อ…'
+ $('note').textContent=''
+ const c=client=mqtt.connect('wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt',{
+  username:$('user').value.trim(),password:$('pw').value,
+  clientId:'meterWeb_'+Math.random().toString(16).slice(2),
+  clean:true,reconnectPeriod:0,queueQoSZero:false,connectTimeout:10000
+ })
+ $('pw').value=''
+ let error=''
+ c.on('connect',()=>c.subscribe(STATE,{qos:0},(err,g)=>{
+  if(err||!g?.length||g[0].qos>=128){
+   error='รับสถานะไม่ได้ ตรวจสิทธิ์ MQTT';c.end(true);return
   }
-);
-
-el("slider").addEventListener(
-  "change",
-  function() {
-
-    setLED(Number(this.value));
-
+  sub=true;$('link').textContent='MQTT ONLINE'
+  $('login').hidden=true;$('exit').hidden=false;refresh()
+ }))
+ c.on('message',(topic,data,packet)=>{
+  if(topic!==STATE||packet.retain)return
+  const m=data.toString()
+  if(m==='OFFLINE'){lost();return}
+  const match=/^([0-9a-f]{8}),(\d{1,3}),(\d{1,4})$/.exec(m)
+  if(!match)return
+  const d=Number(match[2]),ms=Number(match[3])
+  if(d>100||ms>5000)return
+  const was=running,old=key
+  key=match[1];last=performance.now();running=d>0
+  if(pending&&((stopping&&!running&&old!==key)||(!stopping&&running))){
+   pending=0;stopping=false;$('note').textContent=''
   }
-);
-
-// =====================================
-// STATUS MONITOR
-// =====================================
-
-setInterval(function() {
-
-  if (
-    lastMessage &&
-    Date.now() - lastMessage > 5000
-  ) {
-
-    deviceOffline();
-
-  }
-
-}, 500);
-
+  if(was&&!running)$('note').textContent='บอร์ดหยุดขับแล้ว'
+  $('board').textContent=running?'กำลังทดสอบ '+d+'% · เหลือ '+(ms/1000).toFixed(1)+' วินาที':'ESP32 ONLINE · STANDBY'
+  $('bar').value=ms;refresh()
+ })
+ c.on('error',e=>{error=e.message;c.end(true)})
+ c.on('close',()=>{
+  sub=false;lost();$('link').textContent=error||'MQTT OFFLINE'
+  $('login').hidden=false;$('connect').disabled=false;$('exit').hidden=true
+ })
+}
+$('start').onclick=()=>{
+ if($('start').disabled||!client?.connected||performance.now()-last>1500)return
+ stopping=false;pending=performance.now()+2500;refresh()
+ $('note').textContent='ส่งคำสั่งแล้ว รอ ESP32 ยืนยัน'
+ client.publish(CMD,key+':'+$('slider').value,{qos:0,retain:false})
+}
+$('stop').onclick=stop
+$('exit').onclick=()=>{if(running||pending)stop();sub=false;lost();client.end()}
+setInterval(()=>{
+ const now=performance.now()
+ if(key&&now-last>2000){
+  if(running||pending)stop()
+  lost();$('note').textContent='การติดต่อขาดช่วง ตรวจบอร์ดก่อนเริ่มใหม่'
+ }
+ if(pending&&now>pending){
+  pending=0;$('note').textContent='บอร์ดยังไม่ยืนยัน ตรวจสิทธิ์ MQTT และ Serial Monitor';refresh()
+ }
+},100)
+function leave(){if((running||pending)&&!stopping)stop()}
+window.onpagehide=leave
+document.onvisibilitychange=()=>{if(document.hidden)leave();refresh()}
 </script>
-
-</body>
 </html>
