@@ -2,7 +2,7 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LED • GPIO18 • LED Game</title>
+<title>LED • GPIO18 • LED Hold 2</title>
 <style>
 *{box-sizing:border-box}
 body{background:#091528;color:white;font:17px/1.5 system-ui;margin:4vh auto;width:min(92%,590px)}
@@ -21,8 +21,8 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 #keys button.on{background:#ffcb68}
 </style>
 <small>STATION 01　/　LED • GPIO18</small>
-<h1>LED Game</h1>
-<strong>กด W หรือ S ค้างเพื่อเร่งแสง • ปล่อยเพื่อดับ</strong>
+<h1>LED Hold 2</h1>
+<strong>กด W หรือ S ค้างเพื่อเปิดไฟ • ปล่อยเพื่อดับ</strong>
 <section>
 <form id="login">
 <input id="user" value="esp32_led" required autocapitalize="none" aria-label="ชื่อผู้ใช้ MQTT">
@@ -33,14 +33,14 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 <button id="exit" hidden>ตัดการเชื่อมต่อ</button>
 </section>
 <section>
-<div>เพดาน Duty <output id="duty">100%</output></div>
+<div>ความสว่าง <output id="duty">100%</output></div>
 <input id="slider" type="range" min="1" max="100" value="100" aria-label="Duty">
 <div id="presets">
 <button>25%</button><button>50%</button><button>75%</button><button>100%</button>
 </div>
-<div id="keys"><button id="W" disabled>W ▲ เดินหน้า</button><button id="S" disabled>S ▼ ถอยหลัง</button></div>
+<div id="keys"><button id="W" disabled>W • เปิดไฟ</button><button id="S" disabled>S • เปิดไฟ</button></div>
 <button id="stop" disabled>หยุด • Space</button>
-<small>ทดสอบด้วย LED ดวงเดียว • ใช้งานครั้งละคน</small>
+<small>LED เท่านั้น • ห้ามใช้กับมอเตอร์ • ใช้งานครั้งละคน</small>
 </section>
 <section>
 <small>ค่าที่ ESP32 รายงาน</small>
@@ -60,7 +60,7 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 const $=id=>document.getElementById(id)
 const CMD='station01/ledgame/cmd',STATE='station01/ledgame/state'
 let client,sub=false,held='',owner=null,seq=0,last=0,prev=0
-function show(){ $('duty').textContent=$('slider').value+'%' }
+function show(){ if(held)tick(true); $('duty').textContent=$('slider').value+'%' }
 $('slider').oninput=show
 for(const b of $('presets').children)b.onclick=()=>{$('slider').value=parseInt(b.textContent);show()}
 function refresh(){
@@ -68,7 +68,7 @@ function refresh(){
  for(const k of ['W','S'])$(k).disabled=!ok
  $('stop').disabled=!client?.connected
 }
-function send(text){if(client?.connected)client.publish(CMD,text,{qos:0,retain:false})}
+function send(text,qos=1){if(client?.connected)client.publish(CMD,text,{qos,retain:false})}
 function stop(force=false,why='ปล่อยปุ่ม'){
  if(held||force){send('X');$('diag').textContent=why+' • ยกเลิกการกด'}
  held='';owner=null;$('W').className=$('S').className=''
@@ -79,21 +79,22 @@ function lost(label){
  $('note').textContent='ยังยืนยันความสว่างไม่ได้'
  refresh()
 }
-function tick(){
+function tick(first=false){
  const now=performance.now()
- if(last&&now-last>=1800)lost('ขาดข้อมูลจาก ESP32 เกิน 1.8 วินาที')
+ if(last&&now-last>=3500)lost('ขาดข้อมูลจาก ESP32 เกิน 3.5 วินาที')
  if(!held)return
- if(!client?.connected||now-prev>800){stop(true,'การส่งขาดช่วง');return}
+ if(!client?.connected){stop(true,'การส่งขาดช่วง');return}
+ if(!first&&now-prev<1000)return
  prev=now;seq++
- send(held+':'+$('slider').value+':'+seq)
+ send(held+':'+$('slider').value +':'+seq,first?1:0)
  $('txinfo').textContent='TX • ส่ง '+held+' ลำดับ '+seq
 }
-setInterval(tick,120)
+setInterval(tick,100)
 function press(k,id){
  if(held){if(held!==k)stop(true,'กดสองทิศพร้อมกัน');return}
  if($(k).disabled||document.hidden||!client?.connected)return
  held=k;owner=id;prev=performance.now()
- $('diag').textContent='กด '+k+' ค้าง';$(k).className='on';tick()
+ $('diag').textContent='กด '+k+' ค้าง';$(k).className='on';tick(true)
 }
 $('login').onsubmit=e=>{
  e.preventDefault()
@@ -101,14 +102,14 @@ $('login').onsubmit=e=>{
  $('connect').disabled=true;$('link').textContent='กำลังเชื่อมต่อ…'
  const c=client=mqtt.connect('wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt',{
   username:$('user').value.trim(),password:$('pw').value,
-  clientId:'driveWeb_'+Math.random().toString(16).slice(2),
-  clean:true,reconnectPeriod:0,queueQoSZero:false,connectTimeout:10000
+  clientId:'ledHold_'+Math.random().toString(16).slice(2),
+  will:{topic:CMD,payload:"X",qos:1,retain:false},keepalive:10,clean:true,reconnectPeriod:0,queueQoSZero:false,connectTimeout:10000
  })
  $('pw').value='';$('pw').blur()
  let error=''
  c.on('connect',()=>c.subscribe(STATE,{qos:0},(err,g)=>{
   if(err||!g?.length||g[0].qos>=128){error='รับสถานะไม่ได้ ตรวจสิทธิ์ MQTT';c.end(true);return}
-  sub=true;seq=0;$('link').textContent='MQTT ONLINE'
+  sub=true;seq=0;send('X');$('link').textContent='MQTT ONLINE'
   $('login').hidden=true;$('exit').hidden=false;refresh()
  }))
  c.on('message',(topic,data,packet)=>{
@@ -122,7 +123,7 @@ $('login').onsubmit=e=>{
   $('meter').value=parts[1]
   $('rxinfo').textContent='RX • รับสะสม '+parts[2]+' ครั้ง • ลำดับล่าสุด '+parts[3]
   $('reason').textContent=parts[4]
-  $('note').textContent=parts[4]==='TIMEOUT'?'บอร์ดดับไฟเพราะขาดคำสั่ง 1.2 วินาที':parts[0]==='X'?'บอร์ดรายงานว่าปิด PWM':'บอร์ดกำลังจ่าย PWM'
+  $('note').textContent=parts[0]==='X'?'บอร์ดรายงานว่าปิด PWM':'บอร์ดกำลังจ่าย PWM'
  })
  c.on('error',e=>{error=e.message;c.end(true)})
  c.on('close',()=>{
@@ -150,7 +151,8 @@ window.onkeydown=e=>{
 window.onkeyup=e=>{if(owner===e.code)stop()}
 $('stop').onpointerdown=()=>stop(true)
 $('stop').onclick=e=>{if(!e.detail)stop(true)}
-$('exit').onclick=()=>{stop(true);sub=false;stop();lost('ปิดการควบคุม');client.end()}
+$('exit').onclick=()=>{stop(true);sub=false;lost('ปิดการควบคุม');client.end()}
 window.onblur=window.onpagehide=()=>stop(false,'ออกจากหน้าควบคุม')
 document.onvisibilitychange=()=>{if(document.hidden)stop(false,"สลับแอป");refresh()}
 </script>
+</html>
