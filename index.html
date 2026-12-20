@@ -2,7 +2,7 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LED • GPIO18 • LED Hold 2</title>
+<title>TB6612FNG • Motor Pad 7</title>
 <style>
 *{box-sizing:border-box}
 body{background:#091528;color:white;font:17px/1.5 system-ui;margin:4vh auto;width:min(92%,590px)}
@@ -20,9 +20,9 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 #keys button,#stop{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:21px;min-height:100px}
 #keys button.on{background:#ffcb68}
 </style>
-<small>STATION 01　/　LED • GPIO18</small>
-<h1>LED Hold 2</h1>
-<strong>กด W หรือ S ค้างเพื่อเปิดไฟ • ปล่อยเพื่อดับ</strong>
+<small>STATION 01　/　TB6612FNG</small>
+<h1>Motor Pad 7</h1>
+<strong>กด W / S ค้างเพื่อเร่ง • ปล่อยเพื่อหยุด</strong>
 <section>
 <form id="login">
 <input id="user" value="esp32_led" required autocapitalize="none" aria-label="ชื่อผู้ใช้ MQTT">
@@ -33,68 +33,97 @@ button:disabled{opacity:.42}div{display:flex;gap:8px;align-items:center;justify-
 <button id="exit" hidden>ตัดการเชื่อมต่อ</button>
 </section>
 <section>
-<div>ความสว่าง <output id="duty">100%</output></div>
-<input id="slider" type="range" min="1" max="100" value="100" aria-label="Duty">
-<div id="presets">
-<button>25%</button><button>50%</button><button>75%</button><button>100%</button>
-</div>
-<div id="keys"><button id="W" disabled>W • เปิดไฟ</button><button id="S" disabled>S • เปิดไฟ</button></div>
-<button id="stop" disabled>หยุด • Space</button>
-<small>LED เท่านั้น • ห้ามใช้กับมอเตอร์ • ใช้งานครั้งละคน</small>
-</section>
-<section>
-<small>ค่าที่ ESP32 รายงาน</small>
+<small>สถานะ ESP32 • PWM ที่บอร์ดสั่ง</small>
 <output id="board">รอข้อมูล</output>
-<progress id="meter" max="100" value="0" style="width:100%;accent-color:#63dfc8"></progress><output id="note"></output>
+<progress id="meter" value="0" max="100" style="width:100%;accent-color:#63dfc8"></progress><output id="note"></output>
 <small id="diag">รอการทดสอบ</small>
 </section>
 <section>
+<div>เพดาน PWM <output id="duty">50%</output></div>
+<input id="slider" type="range" min="1" max="100" value="50" aria-label="Duty">
+<div id="presets">
+<button>25%</button><button>50%</button><button>75%</button><button>100%</button>
+</div>
+<div id="keys"><button id="W" disabled>W ▲ เดินหน้า</button><button id="S" disabled>S ▼ ถอยหลัง</button></div>
+<button id="stop" disabled>หยุด • Space</button>
+<small>ใช้คู่กับเฟิร์มแวร์ Motor Pad 7 • W เดินหน้า / S ถอยหลัง • ควบคุมทีละคน</small>
+</section>
+<section>
 <strong>ผลการทดสอบครั้งล่าสุด</strong>
-<output id="txinfo">เว็บยังไม่ได้ส่งคำสั่ง LED</output>
+<output id="txinfo">เว็บยังไม่ได้ส่งคำสั่งหมุน</output>
 <output id="rxinfo">รอรายงานจากบอร์ด</output>
 <output id="reason"></output>
-<small>TX เริ่มนับเมื่อเปิดหน้าเว็บ • RX เริ่มนับเมื่อเปิดบอร์ด • เทียบเลขลำดับขณะกด</small>
+<small>TX คือจำนวนครั้งที่เว็บเรียกส่ง • RX คือจำนวนที่บอร์ดรับเข้าใช้ ค่าระหว่างหมุนอาจต่างกันเพราะเวลาส่งกลับ</small>
 </section>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
 const $=id=>document.getElementById(id)
-const CMD='station01/ledgame/cmd',STATE='station01/ledgame/state'
-let client,sub=false,held='',owner=null,seq=0,last=0,prev=0
-function show(){ if(held)tick(true); $('duty').textContent=$('slider').value+'%' }
+const CMD='station01/motorpad7/cmd',STATE='station01/motorpad7/state'
+let count=0,txLast=0,txGap=0
+let seq=0,nextStop=0,stopTries=0,previousTick=0
+let client,sub=false,token='',held='',owner=null,last=0,state='',waiting='',began=0
+function show(){ $('duty').textContent=$('slider').value+'%' }
 $('slider').oninput=show
 for(const b of $('presets').children)b.onclick=()=>{$('slider').value=parseInt(b.textContent);show()}
 function refresh(){
- const ok=client?.connected&&sub&&!document.hidden
- for(const k of ['W','S'])$(k).disabled=!ok
+ const ok=client?.connected&&sub&&token&&!waiting&&!document.hidden
+ for(const k of ['W','S'])$(k).disabled=!(ok&&(held?held===k:state==='X'))
  $('stop').disabled=!client?.connected
 }
-function send(text,qos=1){if(client?.connected)client.publish(CMD,text,{qos,retain:false})}
-function stop(force=false,why='ปล่อยปุ่ม'){
- if(held||force){send('X');$('diag').textContent=why+' • ยกเลิกการกด'}
+function send(text){if(client?.connected)client.publish(CMD,text,{qos:text.startsWith('STOP')?1:0,retain:false})}
+function clearPress(){
  held='';owner=null;$('W').className=$('S').className=''
 }
-function lost(label){
- last=0;$('board').textContent=label;$('meter').value=0
- $('rxinfo').textContent='ยังไม่มีรายงานใหม่';$('reason').textContent=''
- $('note').textContent='ยังยืนยันความสว่างไม่ได้'
+function stop(force=false,why='ปล่อยปุ่ม'){
+ if(force||held)$('diag').textContent=why
+ if(held||force){
+  waiting=token.slice(0,8)
+  clearPress();send('STOP')
+  stopTries=3;nextStop=performance.now()+140
+  $('note').textContent='ส่งคำสั่งหยุดแล้ว รอข้อมูลจากบอร์ด'
+ }
  refresh()
 }
-function tick(first=false){
- const now=performance.now()
- if(last&&now-last>=3500)lost('ขาดข้อมูลจาก ESP32 เกิน 3.5 วินาที')
- if(!held)return
- if(!client?.connected){stop(true,'การส่งขาดช่วง');return}
- if(!first&&now-prev<1000)return
- prev=now;seq++
- send(held+':'+$('slider').value +':'+seq,first?1:0)
- $('txinfo').textContent='TX • ส่ง '+held+' ลำดับ '+seq
+function lost(label){
+ stop();token=state=waiting=''
+ $('board').textContent=label
+ $('reason').textContent='';$('rxinfo').textContent='ไม่มีข้อมูลล่าสุด'
+ $('note').textContent='ยังยืนยันสถานะมอเตอร์ไม่ได้';$('meter').value=0
+ refresh()
 }
-setInterval(tick,100)
+function tick(){
+ const now=performance.now()
+ if(held&&now-previousTick>800)stop(true,'เบราว์เซอร์หยุดส่งชั่วคราว')
+ previousTick=now
+ if(waiting&&stopTries>0&&now>=nextStop){
+  send('STOP:'+waiting);stopTries--;nextStop=now+180
+ }
+ if(token&&now-last>=1500){
+  if(held)stop(true,'ไม่มีข้อมูลตอบกลับ 1.5 วินาที')
+  lost('ขาดการติดต่อ • ปล่อยปุ่มก่อน');return
+ }
+ if(held&&token){
+  if(now-began>2500&&state!==held){
+   stop(true,'บอร์ดไม่ยืนยันการหมุน ตรวจสิทธิ์ MQTT และความหน่วง');return
+  }
+  if(!client?.connected){lost('MQTT OFFLINE');return}
+  seq=(seq+1)>>>0
+  if(count)txGap=Math.max(txGap,Math.round(now-txLast))
+  txLast=now;count++
+  $('txinfo').textContent='TX '+count+' · เลขล่าสุด '+seq+' · ห่างสูงสุด '+txGap+' ms'
+  send(token+':'+seq.toString(16).padStart(8,'0')+':'+held+':'+$('slider').value)
+ }
+}
+setInterval(tick,120)
 function press(k,id){
- if(held){if(held!==k)stop(true,'กดสองทิศพร้อมกัน');return}
+ if(held){if(held!==k)stop(true,'เปลี่ยนทิศ • ปล่อยแล้วกดใหม่');return}
  if($(k).disabled||document.hidden||!client?.connected)return
- held=k;owner=id;prev=performance.now()
- $('diag').textContent='กด '+k+' ค้าง';$(k).className='on';tick(true)
+ if(performance.now()-last>=900){$('diag').textContent='ข้อมูลช้า รอข้อมูลใหม่แล้วกดอีกครั้ง';return}
+ count=txLast=txGap=0
+ held=k;owner=id;began=previousTick=performance.now()
+ $('diag').textContent='กำลังกด '+k+' ค้าง'
+ $(k).className='on';$('note').textContent='กำลังส่งคำสั่ง'
+ refresh();tick()
 }
 $('login').onsubmit=e=>{
  e.preventDefault()
@@ -102,32 +131,47 @@ $('login').onsubmit=e=>{
  $('connect').disabled=true;$('link').textContent='กำลังเชื่อมต่อ…'
  const c=client=mqtt.connect('wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt',{
   username:$('user').value.trim(),password:$('pw').value,
-  clientId:'ledHold_'+Math.random().toString(16).slice(2),
-  will:{topic:CMD,payload:"X",qos:1,retain:false},keepalive:10,clean:true,reconnectPeriod:0,queueQoSZero:false,connectTimeout:10000
+  clientId:'driveWeb_'+Math.random().toString(16).slice(2),
+  will:{topic:CMD,payload:'STOP',qos:1,retain:false},keepalive:10,
+  clean:true,reconnectPeriod:0,queueQoSZero:false,connectTimeout:10000
  })
  $('pw').value='';$('pw').blur()
  let error=''
  c.on('connect',()=>c.subscribe(STATE,{qos:0},(err,g)=>{
   if(err||!g?.length||g[0].qos>=128){error='รับสถานะไม่ได้ ตรวจสิทธิ์ MQTT';c.end(true);return}
-  sub=true;seq=0;send('X');$('link').textContent='MQTT ONLINE'
+  sub=true;$('link').textContent='MQTT ONLINE'
   $('login').hidden=true;$('exit').hidden=false;refresh()
  }))
  c.on('message',(topic,data,packet)=>{
   if(topic!==STATE||packet.retain)return
   const m=data.toString()
   if(m==='OFFLINE'){lost('ESP32 OFFLINE');return}
-  const parts=m.split(':')
-  if(parts.length!==5||!['X','W','S'].includes(parts[0])||!(+parts[1]>=0&&+parts[1]<=100))return
-  last=performance.now()
-  $('board').textContent='ESP32 ONLINE • '+parts[0]+' • PWM '+parts[1]+'%'
-  $('meter').value=parts[1]
-  $('rxinfo').textContent='RX • รับสะสม '+parts[2]+' ครั้ง • ลำดับล่าสุด '+parts[3]
-  $('reason').textContent=parts[4]
-  $('note').textContent=parts[0]==='X'?'บอร์ดรายงานว่าปิด PWM':'บอร์ดกำลังจ่าย PWM'
+  const match=/^([0-9a-f]{8}):([0-9a-f]{8}):([XWSP]):(\d{1,3})(?::(\d+):(\d+):(\d+):(\d+):([A-Z]+))?$/.exec(m)
+  if(!match)return
+  if(match[9]){
+   $('rxinfo').textContent='RX '+match[5]+' · เลขล่าสุด '+match[6]+' · ห่างสูงสุด '+match[7]+' ms · หมดอายุ '+match[8]
+   const labels={READY:'พร้อม',RUN:'กำลังขับ',STOP:'ได้รับคำสั่งหยุด',TIMEOUT:'ข้อมูลควบคุมเก่าเกิน 1 วินาที',STALE:'คำสั่งเริ่มมาช้าเกินไป',WIFI:'Wi-Fi หลุด',MQTT:'MQTT หลุด',PUBLISH:'ส่งสถานะไม่ได้',REVERSE:'พักก่อนกลับทิศ'}
+   $('reason').textContent=match[9]+' · '+(labels[match[9]]||'')
+  }else $('rxinfo').textContent='บอร์ดใช้รุ่นเดิม กรุณาอัปโหลด Motor Pad 7 เพื่อดู RX'
+  const now=performance.now()
+  if(held&&now-last>=1500)stop(true,'ข้อมูลตอบกลับขาดช่วง')
+  if(token&&token.slice(0,8)!==match[1]){
+   if(held)$('diag').textContent='บอร์ดตัดการขับ • ตรวจ Serial Monitor แล้วกดใหม่'
+   clearPress()
+  }
+  token=m.slice(0,17);last=now;state=match[3]
+  if(waiting&&waiting!==match[1])waiting=''
+  $('meter').value=+match[4]
+  if(state==='P')$('note').textContent='พัก 0.5 วินาที • รอพร้อมแล้วกดใหม่'
+  if(!held&&!waiting&&['W','S'].includes(state))$('note').textContent='บอร์ดจ่าย PWM อยู่ • กดหยุดได้'
+  $('board').textContent='ONLINE · '+({W:'เดินหน้า',S:'ถอยหลัง',P:'พักก่อนเปลี่ยนทิศ',X:'หยุด'})[state]+' · '+match[4]+'%'
+  if(held&&state===held)$('note').textContent='บอร์ดยืนยัน PWM แล้ว • ปล่อยเพื่อหยุด'
+  if(!held&&!waiting&&state==='X')$('note').textContent='พร้อมรับคำสั่ง'
+  refresh()
  })
  c.on('error',e=>{error=e.message;c.end(true)})
  c.on('close',()=>{
-  sub=false;stop();lost('ไม่มีข้อมูล');$('note').textContent=''
+  sub=false;lost('ไม่มีข้อมูล');$('note').textContent=''
   $('link').textContent=error||'MQTT OFFLINE'
   $('login').hidden=false;$('connect').disabled=false;$('exit').hidden=true
  })
@@ -136,7 +180,7 @@ for(const k of ['W','S']){
  const b=$(k)
  b.oncontextmenu=e=>e.preventDefault()
  b.onpointerdown=e=>{
-  e.preventDefault();if(e.button!==0)return
+  e.preventDefault();if(e.button!==0||!e.isPrimary&&e.isPrimary!==undefined)return
   b.setPointerCapture(e.pointerId);press(k,e.pointerId)
  }
  b.onlostpointercapture=e=>{if(owner===e.pointerId)stop(true,e.type)}
@@ -146,7 +190,7 @@ window.onkeydown=e=>{
  if(e.target.tagName==='INPUT'&&e.target.type!=='range')return
  if(!['KeyW','KeyS','Space'].includes(e.code)||e.ctrlKey||e.altKey||e.metaKey)return
  e.preventDefault();if(e.repeat)return
- if(e.code==='Space')stop(true);else press(e.code[3],e.code)
+ if(e.code==='Space')stop(true,'Space');else press(e.code[3],e.code)
 }
 window.onkeyup=e=>{if(owner===e.code)stop()}
 $('stop').onpointerdown=()=>stop(true)
