@@ -1,87 +1,370 @@
-<!doctype html>
-<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mini SCADA • Camera 16</title>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width,initial-scale=1">
+
+<title>ESP32 MOTOR HOLD V6</title>
+
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+
 <style>
-*{box-sizing:border-box}body{margin:24px auto;padding:0 16px;max-width:580px;background:#071323;color:#def3fc;font:16px system-ui}a{color:#63e9ce}header,div{display:flex;justify-content:space-between;gap:10px;align-items:center}h2{font-size:20px}section{background:#10243a;border-radius:18px;padding:16px;margin:12px 0}button,input{font:inherit;padding:13px;border:0;border-radius:10px;min-width:0}input{background:#edfaff;color:#10243a;width:100%}button{flex:1;background:#55e1c4;color:#052330;font-weight:bold;cursor:pointer}button:disabled{opacity:.4}canvas{width:100%;display:block;background:#020912;image-rendering:pixelated;border-radius:10px}p{color:#fbd676;overflow-wrap:anywhere}small{color:#b4cae1}label{display:inline-block;margin:14px 10px 4px 0}label input{width:auto} [hidden]{display:none!important}
+*{box-sizing:border-box}
+
+body{
+ background:#09111e;
+ color:white;
+ font-family:Arial,sans-serif;
+ text-align:center;
+ margin:0;
+ padding:20px;
+}
+
+.panel{
+ max-width:500px;
+ margin:20px auto;
+ background:#132238;
+ padding:24px;
+ border:1px solid #294766;
+ border-radius:20px;
+}
+
+h1{color:#36ddff;font-size:25px}
+
+input{
+ width:100%;
+ padding:14px;
+ margin:6px 0;
+ border:1px solid #365474;
+ border-radius:9px;
+ background:#071524;
+ color:white;
+ font-size:16px;
+}
+
+button{
+ width:100%;
+ padding:18px;
+ margin:8px 0;
+ border:0;
+ border-radius:12px;
+ color:white;
+ font-size:19px;
+ font-weight:bold;
+ cursor:pointer;
+ touch-action:none;
+ user-select:none;
+ -webkit-user-select:none;
+ -webkit-touch-callout:none;
+}
+
+#connect{background:#0878ce}
+
+#w{background:#008e66;height:110px}
+
+#s{background:#2265c7;height:110px}
+
+#stop{background:#d82b3d}
+
+#reset{background:#53647b}
+
+.active{
+ filter:brightness(1.5);
+ outline:3px solid white;
+}
+
+#network{
+ color:#ff6565;
+ font-size:18px;
+ margin:15px;
+}
+
+#status{
+ background:#071524;
+ color:#40fdda;
+ padding:16px;
+ border-radius:10px;
+ font-size:16px;
+}
+
+small{color:#9cb6ce}
 </style>
-<header><h2>OV7670 · Camera 16</h2><a id="motor" href="./index.html">หน้ามอเตอร์</a></header>
-<section id="login"><div><input type="password" id="pw" placeholder="รหัส MQTT" autocomplete="off"><button id="connect">เชื่อมต่อ</button></div></section>
-<section>
-<canvas width="160" height="120" id="view"></canvas>
-<p id="msg" role="status">ยังไม่เชื่อมต่อ</p><small id="info">ยังไม่มีภาพ</small>
-</section>
-<section><div><button disabled id="real">ถ่ายภาพจริง</button><button disabled id="bar">แถบสี</button></div>
-<label><input type="checkbox" id="swap"> สลับไบต์สี</label>
-<label><input type="checkbox" id="auto" disabled> ภาพจริงทุก 5 วินาที</label>
-</section>
-<small>ภาพนิ่งล่าสุด • ถ้าภาพขาดช่วง ให้ดูเวลาถ่ายก่อนใช้งาน</small>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
+</head>
+
+<body>
+
+<div class="panel">
+
+<h1>ESP32 MINI SCADA</h1>
+<p>MOTOR HOLD V6</p>
+
+<input id="host"
+placeholder="EMQX Host ไม่ต้องใส่ https://">
+
+<input id="user" placeholder="MQTT Username">
+
+<input id="pass" type="password"
+placeholder="MQTT Password">
+
+<button id="connect">CONNECT CLOUD</button>
+
+<div id="network">DISCONNECTED</div>
+<div id="status">WAITING FOR ESP32</div>
+
+<br>
+
+<button id="w">▲ W — FORWARD</button>
+
+<button id="stop">EMERGENCY STOP</button>
+
+<button id="s">▼ S — REVERSE</button>
+
+<button id="reset">RESET EMERGENCY</button>
+
+<p><small>
+กด W / S ค้างเพื่อหมุนล้อ<br>
+ปล่อยปุ่มเพื่อหยุด • Space หยุดฉุกเฉิน
+</small></p>
+
+</div>
+
 <script>
-const localMode=false;
-const $=id=>document.getElementById(id), msg=t=>$('msg').textContent=t;
-const root='station01/cam16/',ctx=$('view').getContext('2d');
-let c,ready=false,busy=false,token='',last,timeout,mode;
-function controls(){
- for(const id of ['real','bar']) $(id).disabled=!ready||busy;
- $('auto').disabled=!ready;
-}
-function render(){
- if(!last)return;
- const img=ctx.createImageData(160,120),d=img.data;
- for(let i=0,j=0;i<last.length;){
-   let a=last[i++],b=last[i++],p=$('swap').checked?(b<<8|a):(a<<8|b);
-   d[j++]=(p>>11)*255/31;d[j++]=((p>>5)&63)*255/63;d[j++]=(p&31)*255/31;d[j++]=255;
+const $ = id => document.getElementById(id);
+
+const CMD = "station01/bench/cmd";
+const STATUS = "station01/bench/status";
+const TOKEN = "station01/bench/token";
+
+let client;
+let held = "";
+let token = "";
+let tokenTime = 0;
+let lastStatus = 0;
+let emergency = false;
+
+function send(msg){
+ if(client && client.connected){
+   client.publish(CMD,msg,{
+     qos:0,
+     retain:false
+   });
  }
- ctx.putImageData(img,0,0);
 }
-function finish(t,fail=true){
- clearTimeout(timeout);busy=false;token='';if(fail)$('auto').checked=false;controls();msg(t);
+
+function release(){
+ held = "";
+ $("w").classList.remove("active");
+ $("s").classList.remove("active");
+ send("STOP");
 }
-function receive(bytes){
- if(!busy||String.fromCharCode(...bytes.slice(0,8))!==token)return;
- if(bytes.length!==38408)return finish('กล้องส่งภาพไม่ครบ ลองใหม่และดู Serial Monitor');
- last=bytes.slice(8);render();
- $('info').textContent=(mode==='B'?'แถบสี':'ภาพจริง')+' · 160 × 120 · รับเมื่อ '+new Date().toLocaleTimeString('th-TH');
- finish('ได้รับภาพแล้ว',false);
+
+function drive(key){
+ if(!client?.connected || emergency) return;
+ if(!token || Date.now()-tokenTime>900) return;
+
+ if(held && held!==key){
+   release();
+   return;
+ }
+
+ held = key;
+ $(key.toLowerCase()).classList.add("active");
+
+ send(key+":"+token);
 }
-async function shoot(m){
- if(!ready||busy)return;
- if(m==='B')$('auto').checked=false;
- mode=m;busy=true;controls();msg('กำลังรอภาพจาก ESP32');
- token=crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,'0');
- const id=token;
- timeout=setTimeout(()=>finish('หมดเวลารอภาพ ตรวจสถานะบอร์ดและสิทธิ์ MQTT'),18000);
- try{
-  if(localMode){
-   const r=await fetch('/shot?q='+m+id,{cache:'no-store'});
-   if(!r.ok)throw Error();
-   receive(new Uint8Array(await r.arrayBuffer()));
-  }else c.publish(root+'request',m+id,{retain:false,qos:0});
- }catch(e){if(id===token)finish('ถ่ายภาพไม่สำเร็จ ตรวจ Serial Monitor');}
-}
-$('real').onclick=()=>shoot('R');$('bar').onclick=()=>shoot('B');$('swap').onchange=render;
-setInterval(()=>{if($('auto').checked&&!document.hidden)shoot('R')},5000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)$('auto').checked=false});
-if(localMode){
- $('login').hidden=$('motor').hidden=true;ready=true;controls();msg('เชื่อมต่อในพื้นที่ • เลือกแถบสีก่อน');
-}else $('connect').onclick=()=>{
- if(c){c.end(true);return}
- if(!window.mqtt)return msg('โหลด MQTT ไม่สำเร็จ ตรวจอินเทอร์เน็ต');
- if(!$('pw').value)return msg('กรอกรหัส MQTT');
- msg('กำลังเชื่อมต่อ');$('connect').textContent='ยกเลิก';
- c=mqtt.connect('wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt',{
- username:'esp32_led',password:$('pw').value,reconnectPeriod:0,queueQoSZero:false,connectTimeout:12000});
- $('pw').value='';
- c.on('connect',()=>c.subscribe([root+'frame',root+'status'],(e,g)=>{
-  if(e||!g||g.some(x=>x.qos===128))return finish('สมัครรับภาพไม่ได้ ตรวจสิทธิ์ MQTT');
-  ready=true;controls();$('connect').textContent='ตัดการเชื่อมต่อ';msg('MQTT เชื่อมแล้ว • รอสถานะกล้อง');
- }));
- c.on('message',(t,b,p)=>{
-  if(p.retain)return;
-  if(t===root+'frame')receive(new Uint8Array(b));
-  else if(!busy)msg('ESP32 • '+b.toString());
+
+$("connect").onclick = () => {
+
+ const host = $("host").value.trim();
+ const user = $("user").value.trim();
+ const pass = $("pass").value;
+
+ if(!host || !user || !pass){
+   alert("กรอกข้อมูล EMQX ให้ครบ");
+   return;
+ }
+
+ if(typeof mqtt==="undefined"){
+   alert("โหลด MQTT.js ไม่สำเร็จ");
+   return;
+ }
+
+ if(client){
+   release();
+   client.removeAllListeners();
+   client.end(true);
+ }
+
+ token="";
+ lastStatus=0;
+
+ $("network").textContent="CONNECTING...";
+
+ client=mqtt.connect(
+   "wss://"+host+":8084/mqtt",
+   {
+     username:user,
+     password:pass,
+     clientId:"WebMotor_"+Math.random()
+       .toString(16).slice(2),
+     clean:true,
+     reconnectPeriod:3000,
+     keepalive:15,
+     queueQoSZero:false
+   }
+ );
+
+ client.on("connect",()=>{
+
+   held="";
+   token="";
+
+   $("network").textContent="CLOUD CONNECTED";
+   $("network").style.color="#27ffad";
+
+   client.subscribe([STATUS,TOKEN]);
+   send("STOP");
  });
- c.on('error',()=>msg('ตรวจรหัสและเครือข่าย'));
- c.on('close',()=>{ready=false;c=null;$('connect').textContent='เชื่อมต่อ';finish('ตัดการเชื่อมต่อแล้ว ตรวจรหัสและเครือข่าย')});
+
+ client.on("message",(topic,data)=>{
+
+   const msg=data.toString();
+
+   if(topic===TOKEN){
+     token=msg;
+     tokenTime=Date.now();
+   }
+
+   if(topic===STATUS){
+     lastStatus=Date.now();
+     $("status").textContent=msg;
+
+     if(msg.startsWith("EMERGENCY")){
+       emergency=true;
+       held="";
+     }
+
+     if(msg==="OFFLINE"){
+       release();
+       token="";
+     }
+   }
+ });
+
+ client.on("close",()=>{
+   held="";
+   token="";
+   $("w").classList.remove("active");
+   $("s").classList.remove("active");
+   $("network").textContent="DISCONNECTED";
+   $("network").style.color="#ff6565";
+ });
+
+ client.on("error",err=>{
+   $("network").textContent=err.message;
+ });
 };
-</script></html>
+
+setInterval(()=>{
+
+ if(held){
+
+   if(!client?.connected ||
+      !token ||
+      Date.now()-tokenTime>900){
+     release();
+     return;
+   }
+
+   send(held+":"+token);
+ }
+
+ if(lastStatus && Date.now()-lastStatus>3000){
+   $("status").textContent="ESP32 OFFLINE";
+ }
+
+},150);
+
+document.addEventListener("keydown",e=>{
+
+ if(e.target.tagName==="INPUT") return;
+
+ if(e.code==="Space"){
+   e.preventDefault();
+   emergencyStop();
+   return;
+ }
+
+ if(e.repeat) return;
+
+ if(e.code==="KeyW"){
+   e.preventDefault();
+   drive("W");
+ }
+
+ if(e.code==="KeyS"){
+   e.preventDefault();
+   drive("S");
+ }
+});
+
+document.addEventListener("keyup",e=>{
+
+ if(e.code==="KeyW" || e.code==="KeyS"){
+   release();
+ }
+});
+
+function holdButton(id,key){
+
+ const b=$(id);
+
+ b.addEventListener("pointerdown",e=>{
+   e.preventDefault();
+   b.setPointerCapture(e.pointerId);
+   drive(key);
+ });
+
+ b.addEventListener("pointerup",release);
+ b.addEventListener("pointercancel",release);
+ b.addEventListener("lostpointercapture",()=>{
+   if(held===key) release();
+ });
+
+ b.oncontextmenu=e=>e.preventDefault();
+}
+
+holdButton("w","W");
+holdButton("s","S");
+
+function emergencyStop(){
+ release();
+ emergency=true;
+ send("ESTOP");
+ $("status").textContent="EMERGENCY STOP";
+}
+
+$("stop").onclick=emergencyStop;
+
+$("reset").onclick=()=>{
+ if(!client?.connected ||
+    !token ||
+    Date.now()-tokenTime>900) return;
+
+ held="";
+ send("RESET:"+token);
+ emergency=false;
+};
+
+window.addEventListener("blur",release);
+
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden) release();
+});
+
+window.addEventListener("pagehide",release);
+
+</script>
+</body>
+</html>
