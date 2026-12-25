@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="th"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Station 01 V6 • กล้องและมอเตอร์</title>
+<title>Station 01 V7 • กล้องและมอเตอร์</title>
 <style>
 *{box-sizing:border-box}body{background:#09131a;color:#edf6fa;font:16px/1.45 system-ui;margin:auto;padding:14px;max-width:1060px}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -22,17 +22,17 @@ main{display:grid;grid-template-columns:1.6fr 1fr;gap:14px}canvas{display:block;
 main.watch{display:block;max-width:740px;margin:auto}
 @media(max-width:730px){form{grid-template-columns:repeat(2,minmax(0,1fr))}#connect{grid-column:auto}}
 </style>
-<header><h1>STATION 01 · V6</h1><small id="link">ยังไม่เชื่อมต่อ</small><button id="exit" hidden>ออก</button></header>
+<header><h1>STATION 01 · V7</h1><small id="link">ยังไม่เชื่อมต่อ</small><button id="exit" hidden>ออก</button></header>
 <form id="login">
 <label>ผู้ใช้ MQTT<input id="user" value="esp32_led" required autocapitalize="none"></label>
 <label>รหัสผ่าน MQTT<input id="pw" type="password" required autocomplete="off"></label>
 <label>โหมดหน้านี้<select id="role"><option value="drive">ควบคุมรถ</option><option value="watch">ดูภาพอย่างเดียว</option></select></label>
 <button id="connect">เชื่อมต่อ</button></form>
 <main id="main"><section>
-<div class="row"><b id="cam">รอภาพจากกล้อง</b><select aria-label="อัตราขอภาพสูงสุด" id="rate"><option value="4">4 FPS</option><option value="8">8 FPS</option><option value="12" selected>อัตโนมัติ ≤12 FPS</option></select></div>
+<div class="row"><b id="cam">รอภาพจากกล้อง</b><select aria-label="อัตราขอภาพสูงสุด" id="rate"><option value="4">4 FPS</option><option value="8" selected>8 FPS</option><option value="12">อัตโนมัติ ≤12 FPS</option></select></div>
 <select id="quality" aria-label="คุณภาพของภาพ"><option value="0">ชัด · 640 × 480</option><option value="1">สมดุล · 640 × 480</option><option value="2" selected>ลื่น · 320 × 240</option></select>
 <canvas id="view" width="320" height="240"></canvas>
-<footer><span id="fps">0 FPS</span><span id="lag">รอภาพ</span><span id="size">— KB</span></footer><small id="dim">รอขนาดภาพ</small>
+<footer><span id="fps">0 FPS</span><span id="lag">รอภาพ</span><span id="size">— KB</span></footer><p id="health" style="font-size:14px;color:#95dfdf"></p><small id="dim">รอขนาดภาพ</small>
 <small id="help"> · เลือกเพดาน FPS ได้</small>
 </section><section id="controls">
 <small>มอเตอร์ A · กดค้างเพื่อหมุน</small><output id="board">รอบอร์ดมอเตอร์</output>
@@ -73,7 +73,8 @@ function clearView(msg,keep=false){
  refresh()
 }
 // RemoteCam5 adaptive request pacing
-let pace=8,good=0,adjustAt=-Infinity
+let healthAt=-Infinity,healthText="",missed=0,late=0
+let pace=6,good=0,adjustAt=-Infinity
 function adapt(ms){
  const t=performance.now()
  if(ms>430){
@@ -82,8 +83,8 @@ function adapt(ms){
    pace=Math.max(3,Math.floor(pace*0.75))
    adjustAt=t
   }
- }else if(ms<250){
-  if(++good>=4&&t-adjustAt>=800){
+ }else if(ms<285){
+  if(++good>=3&&t-adjustAt>=800){
    pace=Math.min(12,pace+1)
    adjustAt=t;good=0
   }
@@ -96,9 +97,9 @@ function ask(){
  const now=performance.now()
  if(now-mark>=1000){$('fps').textContent=(frames*1000/(now-mark)).toFixed(1)+' FPS';frames=0;mark=now}
  if(viewer)return
- for(const [key,r] of requests)if(now-r.at>=900){requests.delete(key);adapt(900)}
+ for(const [key,r] of requests)if(now-r.at>=900){missed++;requests.delete(key);adapt(900)}
  const target=Math.min(pace,Number($('rate').value))
- if(now<next||requests.size>=(target<=6?2:3))return
+ if(now<next||requests.size>=(pace<=3?1:target<=6?2:3))return
  const key=crypto.getRandomValues(new Uint8Array(8))
  requests.set(key.join(','),{at:now,n:++serial})
  next=Math.max(now+80,Math.max(next,now-6)+1000/target)
@@ -109,7 +110,7 @@ function ask(){
 function receive(c,b){
  if(b.length<12||b.length>60008||b[8]!==255||b[9]!==216)return
  const id=b.subarray(0,8).join(','),r=viewer?{at:performance.now(),n:++serial}:requests.get(id)
- if(!r||document.hidden)return
+ if(!r||document.hidden){if(!viewer)late++;return}
  requests.delete(id)
  if(r.n<=shown||newest&&r.n<=newest.r.n)return
  if(!viewer){
@@ -173,6 +174,8 @@ function lost(label){
  $('board').textContent=label;refresh()
 }
 function tick(){
+ $('health').textContent=!sub?'':(performance.now()-healthAt<6500?healthText:'ยังไม่ได้รับสถานะกล้อง V7')+(viewer?'':' · คำขอหมดเวลา '+missed+' · ภาพไม่ตรงคำขอ '+late)
+
  const now=performance.now()
  if(!live()&&Number.isFinite(fresh)){
   if(held)halt(true,'ภาพขาดช่วง กดใหม่เมื่อพร้อม')
@@ -224,11 +227,21 @@ $('login').onsubmit=e=>{
  c.on('connect',()=>c.subscribe(viewer?[root+'frame']:[STATE,root+'frame'],{qos:0},(err,g)=>{
   if(c!==client)return
   if(err||g?.length!==(viewer?1:2)||g.some(x=>x.qos>=128)){error='รับสถานะไม่ได้ ตรวจสิทธิ์ MQTT';c.end(true);return}
+  healthAt=-Infinity;missed=late=0;pace=6;good=0;next=0
+  c.subscribe([root+'health'],{qos:0},()=>{})
   sub=true;clearView('รอภาพจากกล้อง');$('link').textContent='MQTT ONLINE'
   $('login').hidden=true;$('exit').hidden=false;refresh()
  }))
  c.on('message',(topic,data,packet)=>{
   if(c!==client||!sub||packet.retain)return
+  if(topic===root+'health'){
+   const x=data.toString().split(',').map(Number)
+   if(x.length===6&&x.every(Number.isFinite)){
+    healthAt=performance.now()
+    healthText='กล้อง V7 · เปิด '+x[5]+' วินาที · Wi-Fi '+x[4]+' dBm · รับคำขอ '+x[0]+' · ส่งภาพ '+x[1]+' · ผิดพลาด '+x[2]+' · ส่งล่าสุด '+x[3]+' ms'
+   }
+   return
+  }
   if(topic===root+'frame'){receive(c,data);return}
   if(viewer||topic!==STATE)return
   const m=data.toString()
