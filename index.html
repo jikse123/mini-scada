@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="th"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cam Solo 9.5</title>
+<title>Cam Solo 9.6</title>
 <style>
 *{box-sizing:border-box}body{background:#09131a;color:#edf6fa;font:16px/1.45 system-ui;margin:auto;padding:14px;max-width:1060px}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -29,14 +29,14 @@ main.watch{display:block;max-width:740px;margin:auto}
 #stale b{background:#822f0b;padding:10px 16px;border-radius:6px}
 body{max-width:860px}main{display:block}#link{max-width:48%;text-align:center}#health{overflow-wrap:anywhere}#quality{margin:12px 0}footer{margin-bottom:6px}#stats{display:block;color:#a8c7d9;margin-top:5px}canvas{max-height:52vh;object-fit:contain}
 </style>
-<header><h1>CAM SOLO · 9.5</h1><small id="link">ยังไม่เชื่อมต่อ</small><button id="exit" hidden>ออก</button></header>
+<header><h1>CAM SOLO · 9.6</h1><small id="link">ยังไม่เชื่อมต่อ</small><button id="exit" hidden>ออก</button></header>
 <form id="login">
 <label>ผู้ใช้ MQTT<input id="user" value="esp32_led" required autocapitalize="none"></label>
 <label>รหัสผ่าน MQTT<input id="pw" type="password" required autocomplete="off"></label>
-<input id="role" type="hidden" value="drive"><small>ใช้บัญชี MQTT • เปิดดูทีละเครื่อง</small>
+<input id="role" type="hidden" value="camera"><small>ใช้บัญชี MQTT • เปิดดูทีละเครื่อง</small>
 <button id="connect">เชื่อมต่อ</button></form>
 <main id="main"><section>
-<div class="row"><b id="cam">รอภาพจากกล้อง</b><select aria-label="อัตราขอภาพสูงสุด" id="rate"><option value="4">สูงสุด 4 FPS</option><option value="8" selected>สูงสุด 8 FPS</option><option value="12">อัตโนมัติ ≤12 FPS</option></select></div>
+<div class="row"><b id="cam">รอภาพจากกล้อง</b><select aria-label="อัตราขอภาพสูงสุด" id="rate"><option value="4" selected>สูงสุด 4 FPS</option><option value="8">สูงสุด 8 FPS</option><option value="12">อัตโนมัติ ≤12 FPS</option></select></div>
 <select id="quality" aria-label="คุณภาพของภาพ"><option value="0">ชัด · 640 × 480</option><option value="1">สมดุล · 640 × 480</option><option value="2" selected>ลื่น · 320 × 240</option></select>
 <footer><span id="fps">0 FPS</span><span id="lag">รอภาพ</span><span id="size">— KB</span></footer><p id="health" style="margin:4px 0;font-size:14px;color:#95dfdf"></p><div class="screen"><canvas id="view" width="320" height="240"></canvas><div id="stale" role="alert" hidden><b>ภาพค้าง • ไม่ใช่ภาพสด</b></div></div>
 <small id="dim">รอขนาดภาพ</small>
@@ -62,7 +62,19 @@ function clearView(msg,keep=false){
 }
 // Limit unacknowledged requests. Each response carries the original eight-byte nonce.
 let frameReady=false,skipped=0,renderSkips=0,decodeErrors=0
-const cap=5, expiry=900
+const expiry=4000
+let incoming=0, matched=0, unknown=0, invalid=0, sent=0, restarts=0, lastRx=0, lastFrame=0, retryAt=0, lastMsg='', delayMs=0
+function recover(t){
+ if(!sub||document.hidden||!client||t<retryAt||t-lastRx<9000)return
+ const old=client
+ sub=frameReady=false
+ restarts++
+ retryAt=t+Math.min(60000,10000*2**Math.min(3,restarts-1))
+ $('link').textContent='ไม่มีข้อมูลกลับ • ต่อ MQTT ใหม่'
+ clearView('กำลังต่อใหม่')
+ old.end(true,{},()=>{if(client===old)old.reconnect()})
+}
+function capacity(){return !Number.isFinite(fresh)||delayMs>900?1:delayMs>450?2:3}
 function targetRate(){return Math.min(pace,Number($('rate').value),$('quality').value==='2'?12:6)}
 let retryLink=false, connectedOnce=false,slow=0
 function fallback(){
@@ -102,7 +114,7 @@ function ask(){
    missed++;adapt(900);fallback()
   }
  }
- if(now<next||requests.size>=cap)return
+ if(now<next||requests.size>=capacity())return
  const target=targetRate()
  const packet=crypto.getRandomValues(new Uint8Array(9))
  packet[8]=Number($('quality').value)
@@ -113,17 +125,20 @@ function ask(){
  const wire=new Uint8Array(26);wire[25]=95
  for(let i=0;i<16;i++)wire[i]=sid.charCodeAt(i)
  wire.set(packet,16)
- client.publish(root+'request',wire,{qos:0,retain:false})
+ sent++
+ client.publish(root+'request',wire,{qos:0,retain:false},err=>{if(err)lastMsg='ส่งคำขอไม่สำเร็จ '+err.message})
 }
 let lastWindow=-Infinity
 function receive(c,b){
- if(b.length<12||b.length>60008||b[8]!==255||b[9]!==216||document.hidden)return
+ incoming++
+ if(b.length<12||b.length>60008||b[8]!==255||b[9]!==216||document.hidden){invalid++;return}
  const now=performance.now()
  let at=now
  if(!viewer){
   const slot=requests.get(b.subarray(0,8).join(','))
-  if(!slot||slot.at<=lastWindow||now-slot.at>=expiry){late++;return}
-  at=slot.at
+  if(!slot){unknown++;return}
+  if(slot.at<=lastWindow||now-slot.at>=expiry){late++;return}
+  matched++;at=slot.at;lastFrame=now;delayMs=now-at;restarts=0
   // A later frame supersedes any missing earlier response. Preserve newer requests.
   for(const [id,p] of requests){
    if(p.at>at)break
@@ -153,13 +168,13 @@ async function paint(){
   try{await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(reject,700)})])}
   finally{clearTimeout(timer)}
   const age=performance.now()-r.at
-  if(client!==c||!sub||document.hidden||r.n<=shown||age>=expiry)return
+  if(client!==c||!sub||document.hidden||r.n<=shown||age>=expiry){late++;return}
   const v=$('view')
   if(v.width!==img.naturalWidth||v.height!==img.naturalHeight){v.width=img.naturalWidth;v.height=img.naturalHeight}
   ctx.drawImage(img,0,0)
   $('dim').textContent=v.width+' × '+v.height+(viewer?'':' · เป้าหมาย '+targetRate()+' FPS')
-  shown=r.n;fresh=r.at;frames++
-  $('stale').hidden=true; $('cam').textContent='ภาพสด · 01';$('lag').textContent=viewer?'ผู้ชม':'อายุคำขอ '+Math.round(age)+' ms';$('size').textContent=((b.length-8)/1024).toFixed(1)+' KB'
+  shown=r.n;fresh=performance.now();frames++
+  $('stale').hidden=true; $('cam').textContent=age>900?'ภาพล่าช้า • '+Math.round(age)+' ms':'ภาพสด · 01';$('lag').textContent=viewer?'ผู้ชม':'อายุคำขอ '+Math.round(age)+' ms';$('size').textContent=((b.length-8)/1024).toFixed(1)+' KB'
  }catch{decodeErrors++}finally{URL.revokeObjectURL(url);decoding--;if(newest)paint()}
 }
 $('quality').onchange=()=>{
@@ -185,6 +200,7 @@ $('login').onsubmit=e=>{
  e.preventDefault()
  if(client)return
  if(!window.mqtt){$('link').textContent='โหลด MQTT.js ไม่ได้ ตรวจอินเทอร์เน็ต';return}
+ sent=incoming=matched=unknown=invalid=restarts=retryAt=0;lastMsg=''
  $('connect').disabled=true;$('exit').hidden=false;$('link').textContent='กำลังเชื่อมต่อ'
  const c=client=mqtt.connect('wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt',{
  username:$('user').value.trim(),password:$('pw').value,clientId:'solo95_'+sid,
@@ -196,16 +212,17 @@ $('login').onsubmit=e=>{
    if(c!==client||!c.connected)return
    if(err||g?.length!==2||g[0].qos>=128){finish('รับภาพไม่ได้ ตรวจสิทธิ์ MQTT');return}
    healthDenied=g[1].qos>=128
-   healthAt=-Infinity;gaps=late=missed=skipped=renderSkips=decodeErrors=slow=good=0;pace=10;adjustAt=-Infinity
+   lastFrame=lastRx=performance.now();healthAt=-Infinity;gaps=late=missed=skipped=renderSkips=decodeErrors=slow=good=0;pace=10;adjustAt=-Infinity
    $('login').hidden=true;$('link').textContent='MQTT ONLINE'
    sub=frameReady=true;clearView('รอภาพจากกล้อง');ask()
   })
  })
  c.on('message',(topic,b,p)=>{
   if(c!==client||!sub||p.retain||document.hidden)return
+  lastRx=performance.now()
   if(topic===root+'frame'){receive(c,b);return}
   if(topic!==root+'health')return
-  const a=b.toString().split(',')
+  const a=new TextDecoder().decode(b).split(',')
   if(a[6]!=='95'){$('link').textContent='ตรวจเฟิร์มแวร์ CamSolo95';return}
   if(a[7]!=='-'&&a[7]!==sid){finish('มีผู้ชมอยู่ • ปิดหน้าเดิมแล้วรอ 3 วินาที');return}
   healthAt=performance.now()
@@ -219,10 +236,14 @@ $('login').onsubmit=e=>{
 }
 setInterval(()=>{
  if(!sub||document.hidden)return
+ const t=performance.now()
+ recover(t)
+ if(!sub)return
  if(!live()&&Number.isFinite(fresh)){gaps++;fallback();clearView('ภาพขาดช่วง',true)}
  $('health').textContent=performance.now()-healthAt<6500?healthText:healthDenied?'ไม่มีสิทธิ์รับสถานะกล้อง':'รอสถานะ CamSolo95 จากกล้อง'
- $('stats').textContent='ขาดช่วง '+gaps+' • หมดเวลา '+missed+' • ช้าหรือรหัสไม่ตรง '+late+' • ข้าม '+(skipped+renderSkips)+' • ถอดภาพผิดพลาด '+decodeErrors
+ if(t-lastFrame>4800)$('cam').textContent=t-lastRx>4800?'ไม่มีข้อมูลกลับจากกล้อง':'ได้รับสถานะ • รอภาพตรงคำขอ'
+ $('stats').textContent='เว็บขอ '+sent+' • ภาพเข้า '+incoming+' • ตรงคำขอ '+matched+' • รหัสไม่พบ '+unknown+' • หมดเวลา '+missed+' • เก่า '+late+' • JPEG ผิดรูปแบบ '+invalid+' • ถอดภาพพลาด '+decodeErrors+' • ต่อใหม่ติดกัน '+restarts+' '+lastMsg
 },200)
-document.onvisibilitychange=()=>{if(document.hidden){release();clearView('พักภาพ')}else if(sub){clearView('กำลังรับภาพ');ask()}}
+document.onvisibilitychange=()=>{if(document.hidden){release();clearView('พักภาพ')}else if(sub){lastFrame=lastRx=performance.now();clearView('กำลังขอภาพ');ask()}}
 window.onpagehide=()=>finish('ออกแล้ว')
 </script></html>
