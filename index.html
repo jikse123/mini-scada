@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="th"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Station 01 V9 • กล้องและมอเตอร์</title>
+<title>Station 01 V9.1 • กล้องและมอเตอร์</title>
 <style>
 *{box-sizing:border-box}body{background:#09131a;color:#edf6fa;font:16px/1.45 system-ui;margin:auto;padding:14px;max-width:1060px}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -24,17 +24,20 @@ main.watch{display:block;max-width:740px;margin:auto}
 #check{display:block;padding:11px 12px;margin:12px 0;background:#302a1d;color:#ffda88;border-left:4px solid #dda938;border-radius:6px;font-size:15px}
 #check[data-ok="1"]{color:#8ef3d0;background:#0b352e;border-color:#63f0c2}
 #health{min-height:3em} #keys button{min-height:70px}
+.screen{position:relative}
+#stale:not([hidden]){position:absolute;inset:0;display:grid;place-content:center;background:#07111c99;border:2px solid #ffb951;border-radius:10px;color:#fff;text-align:center;font-weight:bold;text-shadow:0 1px 4px #111}
+#stale b{background:#822f0b;padding:10px 16px;border-radius:6px}
 </style>
-<header><h1>STATION 01 · V9</h1><small id="link">ยังไม่เชื่อมต่อ</small><button id="exit" hidden>ออก</button></header>
+<header><h1>STATION 01 · V9.1</h1><small id="link">ยังไม่เชื่อมต่อ</small><button id="exit" hidden>ออก</button></header>
 <form id="login">
 <label>ผู้ใช้ MQTT<input id="user" value="esp32_led" required autocapitalize="none"></label>
 <label>รหัสผ่าน MQTT<input id="pw" type="password" required autocomplete="off"></label>
 <label>โหมดหน้านี้<select id="role"><option value="drive">ควบคุมรถ</option><option value="watch">ดูภาพอย่างเดียว</option></select></label>
 <button id="connect">เชื่อมต่อ</button></form>
 <main id="main"><section>
-<div class="row"><b id="cam">รอภาพจากกล้อง</b><select aria-label="อัตราขอภาพสูงสุด" id="rate"><option value="4">4 FPS</option><option value="8">8 FPS</option><option value="12" selected>อัตโนมัติ ≤12 FPS</option></select></div>
+<div class="row"><b id="cam">รอภาพจากกล้อง</b><select aria-label="อัตราขอภาพสูงสุด" id="rate"><option value="4">4 FPS</option><option value="8" selected>สูงสุด 8 FPS</option><option value="12">อัตโนมัติ ≤12 FPS</option></select></div>
 <select id="quality" aria-label="คุณภาพของภาพ"><option value="0">ชัด · 640 × 480</option><option value="1">สมดุล · 640 × 480</option><option value="2" selected>ลื่น · 320 × 240</option></select>
-<footer><span id="fps">0 FPS</span><span id="lag">รอภาพ</span><span id="size">— KB</span></footer><p id="health" style="margin:4px 0;font-size:14px;color:#95dfdf"></p><canvas id="view" width="320" height="240"></canvas>
+<footer><span id="fps">0 FPS</span><span id="lag">รอภาพ</span><span id="size">— KB</span></footer><p id="health" style="margin:4px 0;font-size:14px;color:#95dfdf"></p><div class="screen"><canvas id="view" width="320" height="240"></canvas><div id="stale" role="alert" hidden><b>ภาพค้าง • ไม่ใช่ภาพสด</b></div></div>
 <small id="dim">รอขนาดภาพ</small>
 <small id="help"> · เลือกเพดาน FPS ได้</small>
 </section><section id="controls">
@@ -71,7 +74,9 @@ function live(){return performance.now()-fresh<900&&!document.hidden}
 function clearView(msg,keep=false){
  if(!keep){next=0;lastWindow=-Infinity;newest=null;shown=serial;requests.clear()}
  fresh=-Infinity;frames=0;mark=performance.now()
- ctx.clearRect(0,0,$('view').width,$('view').height);$('dim').textContent='รอขนาดภาพ'
+ $('stale').hidden=!keep
+ if(!keep){ctx.clearRect(0,0,$('view').width,$('view').height);$('dim').textContent='รอขนาดภาพ'}
+ else $('dim').textContent='แสดงภาพล่าสุด • กำลังรอภาพใหม่'
  $('cam').textContent=msg;$('fps').textContent='0 FPS';$('lag').textContent='รอภาพ';$('size').textContent='— KB'
  refresh()
 }
@@ -88,7 +93,7 @@ function adapt(ms){
    adjustAt=t
   }
  }else if(ms<340){
-  if(++good>=3&&t-adjustAt>=800){
+  if(++good>=6&&t-adjustAt>=1800){
    pace=Math.min(12,pace+1)
    adjustAt=t;good=0
   }
@@ -150,7 +155,7 @@ async function paint(){
   ctx.drawImage(img,0,0)
   $('dim').textContent=v.width+' × '+v.height+(viewer?'':' · เป้าหมาย '+Math.min(pace,Number($('rate').value))+' FPS')
   shown=r.n;fresh=r.at;frames++
-  $('cam').textContent='ภาพสด · 01';$('lag').textContent=viewer?'ผู้ชม':'อายุคำขอ '+Math.round(age)+' ms';$('size').textContent=((b.length-8)/1024).toFixed(1)+' KB'
+  $('stale').hidden=true; $('cam').textContent='ภาพสด · 01';$('lag').textContent=viewer?'ผู้ชม':'อายุคำขอ '+Math.round(age)+' ms';$('size').textContent=((b.length-8)/1024).toFixed(1)+' KB'
   refresh()
  }catch{console.warn('JPEG decode failed')}finally{URL.revokeObjectURL(url);decoding--;if(newest)paint()}
 }
@@ -205,6 +210,7 @@ function tick(){
  const now=performance.now()
  if(!live()&&Number.isFinite(fresh)){
   gaps++
+  if(!viewer){pace=Math.min(4,pace);good=0;adjustAt=now;next=0}
   if(held)halt(true,'ภาพขาดช่วง กดใหม่เมื่อพร้อม')
   clearView(viewer?'รอผู้ควบคุมส่งภาพ':'ภาพขาดช่วง · ล็อกการขับ',true)
  }
