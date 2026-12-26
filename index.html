@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="th"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Station 01 V9.4 • กล้องและมอเตอร์</title>
+<title>Cam Solo 9.5</title>
 <style>
 *{box-sizing:border-box}body{background:#09131a;color:#edf6fa;font:16px/1.45 system-ui;margin:auto;padding:14px;max-width:1060px}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -27,67 +27,27 @@ main.watch{display:block;max-width:740px;margin:auto}
 .screen{position:relative}
 #stale:not([hidden]){position:absolute;inset:0;display:grid;place-content:center;background:#07111c99;border:2px solid #ffb951;border-radius:10px;color:#fff;text-align:center;font-weight:bold;text-shadow:0 1px 4px #111}
 #stale b{background:#822f0b;padding:10px 16px;border-radius:6px}
+body{max-width:860px}main{display:block}#link{max-width:48%;text-align:center}#health{overflow-wrap:anywhere}#quality{margin:12px 0}footer{margin-bottom:6px}#stats{display:block;color:#a8c7d9;margin-top:5px}canvas{max-height:52vh;object-fit:contain}
 </style>
-<header><h1>STATION 01 · V9.4</h1><small id="link">ยังไม่เชื่อมต่อ</small><button id="exit" hidden>ออก</button></header>
+<header><h1>CAM SOLO · 9.5</h1><small id="link">ยังไม่เชื่อมต่อ</small><button id="exit" hidden>ออก</button></header>
 <form id="login">
 <label>ผู้ใช้ MQTT<input id="user" value="esp32_led" required autocapitalize="none"></label>
 <label>รหัสผ่าน MQTT<input id="pw" type="password" required autocomplete="off"></label>
-<input id="role" type="hidden" value="drive"><small>จำกัดผู้ควบคุม 1 เครื่อง • กดออกเพื่อคืนสิทธิ์</small>
+<input id="role" type="hidden" value="drive"><small>ใช้บัญชี MQTT • เปิดดูทีละเครื่อง</small>
 <button id="connect">เชื่อมต่อ</button></form>
 <main id="main"><section>
-<div class="row"><b id="cam">รอภาพจากกล้อง</b><select aria-label="อัตราขอภาพสูงสุด" id="rate"><option value="4">สูงสุด 4 FPS</option><option value="8">สูงสุด 8 FPS</option><option value="12" selected>อัตโนมัติ ≤12 FPS</option></select></div>
+<div class="row"><b id="cam">รอภาพจากกล้อง</b><select aria-label="อัตราขอภาพสูงสุด" id="rate"><option value="4">สูงสุด 4 FPS</option><option value="8" selected>สูงสุด 8 FPS</option><option value="12">อัตโนมัติ ≤12 FPS</option></select></div>
 <select id="quality" aria-label="คุณภาพของภาพ"><option value="0">ชัด · 640 × 480</option><option value="1">สมดุล · 640 × 480</option><option value="2" selected>ลื่น · 320 × 240</option></select>
 <footer><span id="fps">0 FPS</span><span id="lag">รอภาพ</span><span id="size">— KB</span></footer><p id="health" style="margin:4px 0;font-size:14px;color:#95dfdf"></p><div class="screen"><canvas id="view" width="320" height="240"></canvas><div id="stale" role="alert" hidden><b>ภาพค้าง • ไม่ใช่ภาพสด</b></div></div>
 <small id="dim">รอขนาดภาพ</small>
-<small id="help"> · เลือกเพดาน FPS ได้</small>
-</section><section id="controls">
-<small>มอเตอร์ A · กดค้างเพื่อหมุน</small><output id="board">รอบอร์ดมอเตอร์</output>
-<output id="check" data-ok="0">รอเชื่อมต่อ MQTT</output><div class="row" id="keys"><button id="W" disabled>▲ W เดินหน้า</button><button id="S" disabled>▼ S ถอยหลัง</button></div>
-<button id="stop" disabled>หยุด · Space</button>
-<div class="row">กำลัง PWM <output id="duty">25%</output></div>
-<input id="slider" type="range" min="1" max="100" value="25" aria-label="กำลัง PWM">
-<div class="row" id="presets"><button>25%</button><button>50%</button><button>75%</button><button>100%</button></div>
-<output id="note">ใช้ผู้ควบคุมเพียงเครื่องเดียว</output>
-<small id="diag">ปล่อยปุ่มเพื่อหยุด • Space หยุดทันที</small>
-</section></main>
+<small id="help"> · เวลาไปกลับรวมการถอดภาพ</small>
+<small id="stats"></small></section></main>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
 <script>
-
 const $=id=>document.getElementById(id)
-const CMD='station01/drive5/cmd',STATE='station01/drive5/state'
-let seq=0,nextStop=0,stopTries=0,previousTick=0
-let client,sub=false,token='',held='',owner=null,last=0,state='',waiting='',began=0
-const viewer=false
-function layout(){$('help').textContent=' · ควบคุมทีละเครื่อง • อายุคำขอรวมเวลาไปกลับและถอดภาพ'}
-layout()
 const sid=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('')
-let mine=false,lastGrant=-Infinity,pingAt=-Infinity,claimAt=0
-function hasLock(){return mine&&performance.now()-lastGrant<3000}
-function lease(code){
- if(sub&&client?.connected)client.publish(CMD,code+'93:'+sid,{qos:0,retain:false})
-}
-function refuse(message){
- $('exit').onclick()
- $('link').textContent=message
- $('check').textContent=message
-}
-function grant(c,id){
- if(id!==sid){
-   if(id)refuse('🔒 มีผู้ใช้งานอยู่ • ให้เครื่องเดิมกดออก หรือรอ 10 วินาทีหลังเครื่องเดิมหลุดแล้วลองใหม่')
-   else if(mine)refuse('สิทธิ์หมดอายุ • เชื่อมต่อใหม่')
-   return
- }
- lastGrant=performance.now()
- if(mine)return
- mine=true;pingAt=lastGrant
- $('link').textContent='ได้สิทธิ์ควบคุม • V9.4'
- c.subscribe([root+'frame',root+'health'],{qos:0},(e,g)=>{
-  if(c!==client||!mine)return
-  if(e||g?.length!==2||g[0].qos>=128){refuse('รับภาพไม่ได้ • ตรวจสิทธิ์หัวข้อกล้อง MQTT');return}
-  healthDenied=g[1].qos>=128;frameReady=true
- })
- refresh()
-}
+let client=null,sub=false
+const viewer=false
 const root='station01/camtest/drive93/'
 const ctx=$('view').getContext('2d'),requests=new Map()
 let next=0,shown=0,serial=0,mark=0,frames=0,fresh=-Infinity,decoding=0
@@ -99,7 +59,6 @@ function clearView(msg,keep=false){
  if(!keep){ctx.clearRect(0,0,$('view').width,$('view').height);$('dim').textContent='รอขนาดภาพ'}
  else $('dim').textContent='แสดงภาพล่าสุด • กำลังรอภาพใหม่'
  $('cam').textContent=msg;$('fps').textContent='0 FPS';$('lag').textContent='รอภาพ';$('size').textContent='— KB'
- refresh()
 }
 // Limit unacknowledged requests. Each response carries the original eight-byte nonce.
 let frameReady=false,skipped=0,renderSkips=0,decodeErrors=0
@@ -109,7 +68,6 @@ let retryLink=false, connectedOnce=false,slow=0
 function fallback(){
  if($('quality').value!=='2'){
    $('quality').value='2'
-   if(held)halt(true,'ลดขนาดภาพ • ปล่อยปุ่มแล้วกดใหม่')
  }
  pace=Math.min(pace,4);good=0;adjustAt=performance.now()
 }
@@ -134,7 +92,7 @@ function adapt(ms){
 
 let newest=null
 function ask(){
- if(!sub||!hasLock()||!client?.connected||document.hidden)return
+ if(!sub||!client?.connected||document.hidden)return
  const now=performance.now()
  if(now-mark>=1000){$('fps').textContent=(frames*1000/(now-mark)).toFixed(1)+' FPS';frames=0;mark=now}
  if(viewer||!frameReady)return
@@ -152,7 +110,7 @@ function ask(){
  requests.set(packet.subarray(0,8).join(','),{at:now,seen:false})
 
  next=Math.max(now-8,next)+1000/target
- const wire=new Uint8Array(25)
+ const wire=new Uint8Array(26);wire[25]=95
  for(let i=0;i<16;i++)wire[i]=sid.charCodeAt(i)
  wire.set(packet,16)
  client.publish(root+'request',wire,{qos:0,retain:false})
@@ -195,217 +153,76 @@ async function paint(){
   try{await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(reject,700)})])}
   finally{clearTimeout(timer)}
   const age=performance.now()-r.at
-  if(client!==c||!sub||!hasLock()||document.hidden||r.n<=shown||age>=expiry)return
-  if(held&&!live())halt(true,'ภาพขาดช่วง กดใหม่เมื่อพร้อม')
+  if(client!==c||!sub||document.hidden||r.n<=shown||age>=expiry)return
   const v=$('view')
   if(v.width!==img.naturalWidth||v.height!==img.naturalHeight){v.width=img.naturalWidth;v.height=img.naturalHeight}
   ctx.drawImage(img,0,0)
   $('dim').textContent=v.width+' × '+v.height+(viewer?'':' · เป้าหมาย '+targetRate()+' FPS')
   shown=r.n;fresh=r.at;frames++
   $('stale').hidden=true; $('cam').textContent='ภาพสด · 01';$('lag').textContent=viewer?'ผู้ชม':'อายุคำขอ '+Math.round(age)+' ms';$('size').textContent=((b.length-8)/1024).toFixed(1)+' KB'
-  refresh()
  }catch{decodeErrors++}finally{URL.revokeObjectURL(url);decoding--;if(newest)paint()}
 }
 $('quality').onchange=()=>{
- if(held)halt(true,'เปลี่ยนโหมดภาพ')
  pace=10;good=0;next=0;shown=serial;clearView('กำลังเปลี่ยนภาพ')
 }
 setInterval(ask,10)
 
-function show(){ $('duty').textContent=$('slider').value+'%' }
-$('slider').oninput=show
-for(const b of $('presets').children)b.onclick=()=>{$('slider').value=parseInt(b.textContent);show()}
-function refresh(){
- $('quality').disabled=$('rate').disabled=!!held
- const motorFresh=token&&performance.now()-last<900
- const ok=hasLock()&&!viewer&&client?.connected&&sub&&motorFresh&&!waiting&&live()
- let reason='พร้อมทดสอบ • กด W หรือ S ค้างไว้'
- if(!sub||!client?.connected)reason='รอเชื่อมต่อ MQTT'
- else if(!hasLock())reason='รอสิทธิ์จากบอร์ดมอเตอร์ V9.3'
- else if(!motorFresh)reason='รอสถานะบอร์ด 38 ขา • ตรวจไฟเลี้ยงและ MQTT ของมอเตอร์'
- else if(waiting)reason='รอยืนยันว่าบอร์ดหยุดแล้ว'
- else if(!live())reason=performance.now()-healthAt<6500?'กล้องตอบกลับแล้ว • รอภาพใหม่ก่อนขับ':'รอภาพจาก ESP32-CAM • ตรวจ Wi-Fi และไฟเลี้ยงกล้อง'
- else if(held)reason=state===held?'ปล่อยปุ่มเพื่อหยุด':'กำลังรอมอเตอร์ตอบกลับ'
- else if(state!=='X')reason='รอมอเตอร์หยุดก่อนสั่งใหม่'
- if(!viewer){
-  if($('check').textContent!==reason)$('check').textContent=reason
-  $('check').setAttribute('data-ok',ok&&(held||state==='X')?'1':'0')
- }
- for(const k of ['W','S'])$(k).disabled=!(ok&&(held?held===k:state==='X'))
- $('stop').disabled=!client?.connected||!hasLock()
+function release(){
+ if(!sub||!client?.connected)return
+ const r=new Uint8Array(26);r.set(new TextEncoder().encode(sid));r[24]=255;r[25]=95
+ client.publish(root+'request',r,{qos:0,retain:false})
 }
-function send(text){if(mine&&sub&&client?.connected&&(hasLock()||text.startsWith('STOP')))client.publish(CMD,sid+':'+text,{qos:0,retain:false})}
-function clearPress(){
- held='';owner=null;$('W').className=$('S').className=''
+function finish(reason){
+ release()
+ const c=client;client=null;sub=frameReady=false
+ if(c)c.end(!c.connected)
+ clearView('ปิดกล้อง');$('link').textContent=reason
+ $('login').hidden=false;$('connect').disabled=false;$('exit').hidden=true
+ $('health').textContent='';$('stats').textContent=''
 }
-function halt(force=false,why='ปล่อยปุ่ม'){
- if(force||held)$('diag').textContent=why
- if(held||force){
-  waiting=token.slice(0,8)
-  clearPress();send('STOP')
-  stopTries=3;nextStop=performance.now()+140
-  $('note').textContent='ส่งคำสั่งหยุดแล้ว รอข้อมูลจากบอร์ด'
- }
- refresh()
-}
-function lost(label){
- halt();token=state=waiting='';$('note').textContent=''
- $('board').textContent=label;refresh()
-}
-function tick(){
- const clock=performance.now()
- if(sub){
-   if(mine&&!hasLock()){refuse('ไม่ได้รับสถานะสิทธิ์ • ตรวจบอร์ดมอเตอร์และเชื่อมใหม่');return}
-   if(!mine&&clock-claimAt>6000){refuse('บอร์ดมอเตอร์ไม่ตอบ • ตรวจว่าอัปโหลด V9.3 แล้ว');return}
-   if(!document.hidden&&clock-pingAt>=1500){lease(mine?'H':'A');pingAt=clock}
- }
- $('health').textContent=!sub?'':(performance.now()-healthAt<6500?healthText:healthDenied?'รับสถานะกล้องไม่ได้ ตรวจสิทธิ์ MQTT':'ไม่มีสถานะกล้องใน 6.5 วินาที')+' · ภาพขาด '+gaps+' ครั้ง'+(viewer?'':' · คำขอหมดเวลา '+missed+' · ช้า '+late+' · ข้าม '+(skipped+renderSkips)+' · JPEG เสีย '+decodeErrors+' · รอ '+requests.size+'/'+cap)
-
- const now=performance.now()
- if(!live()&&Number.isFinite(fresh)){
-  gaps++
-  if(!viewer){fallback();next=0;requests.clear();newest=null;shown=serial}
-  if(held)halt(true,'ภาพขาดช่วง กดใหม่เมื่อพร้อม')
-  clearView(viewer?'รอผู้ควบคุมส่งภาพ':'ภาพขาดช่วง · ล็อกการขับ',true)
- }
- if(held&&(document.hidden||!live()||now-last>=900))halt(true,'ข้อมูลไม่สดหรือซ่อนหน้าเว็บ')
- refresh()
- if(held&&now-previousTick>800)halt(true,'เบราว์เซอร์หยุดส่งชั่วคราว')
- previousTick=now
- if(waiting&&stopTries>0&&now>=nextStop){
-  send('STOP:'+waiting);stopTries--;nextStop=now+180
- }
- if(token&&now-last>=1500){
-  if(held)halt(true,'ไม่มีข้อมูลตอบกลับ 1.5 วินาที')
-  lost('ขาดการติดต่อ • ปล่อยปุ่มก่อน');return
- }
- if(held&&token){
-  if(now-began>2500&&state!==held){
-   halt(true,'บอร์ดไม่ยืนยันการหมุน ตรวจสิทธิ์ MQTT และความหน่วง');return
-  }
-  seq=(seq+1)>>>0
-  send(token+':'+seq.toString(16).padStart(8,'0')+':'+held+':'+$('slider').value)
- }
-}
-setInterval(tick,120)
-function press(k,id){
- if(!hasLock()||viewer||!sub)return
- if(held){if(held!==k)halt(true,'เปลี่ยนทิศ • ปล่อยแล้วกดใหม่');return}
- if(!live()||$(k).disabled||document.hidden||!client?.connected)return
- if(performance.now()-last>=900){$('diag').textContent='ข้อมูลช้า รอข้อมูลใหม่แล้วกดอีกครั้ง';return}
- held=k;owner=id;began=previousTick=performance.now()
- $('diag').textContent='กำลังกด '+k+' ค้าง'
- $(k).className='on';$('note').textContent='กำลังส่งคำสั่ง'
- refresh();tick()
-}
+$('exit').onclick=()=>finish('ออกแล้ว')
 $('login').onsubmit=e=>{
  e.preventDefault()
  if(client)return
- retryLink=true;connectedOnce=false
- layout();$('role').disabled=true
- if(!window.mqtt){$('role').disabled=false;$('link').textContent='โหลด MQTT.js ไม่สำเร็จ';return}
- $('connect').disabled=true;$('link').textContent='กำลังเชื่อมต่อ…'
+ if(!window.mqtt){$('link').textContent='โหลด MQTT.js ไม่ได้ ตรวจอินเทอร์เน็ต';return}
+ $('connect').disabled=true;$('exit').hidden=false;$('link').textContent='กำลังเชื่อมต่อ'
  const c=client=mqtt.connect('wss://e570a22f.ala.asia-southeast1.emqxsl.com:8084/mqtt',{
-  username:$('user').value.trim(),password:$('pw').value,
-  clientId:'driveWeb_'+Math.random().toString(16).slice(2),
-  clean:true,reconnectPeriod:2500,resubscribe:false,keepalive:12,queueQoSZero:false,connectTimeout:10000
- })
- $('pw').value='';$('pw').blur()
- let error=''
- c.on('connect',()=>c.subscribe([STATE],{qos:0},(err,g)=>{
+ username:$('user').value.trim(),password:$('pw').value,clientId:'solo95_'+sid,
+ clean:true,reconnectPeriod:2500,resubscribe:false,keepalive:12,queueQoSZero:false,connectTimeout:10000})
+ $('pw').value=''
+ c.on('connect',()=>{
   if(c!==client)return
-  if(err||g?.length!==1||g.some(x=>x.qos>=128)){retryLink=false;error='รับสถานะไม่ได้ ตรวจสิทธิ์ MQTT';c.end(true);return}
-  healthDenied=false;gaps=0;healthAt=-Infinity;adjustAt=-Infinity;missed=late=0;pace=10;good=0;next=0
-  connectedOnce=true;frameReady=false;skipped=renderSkips=decodeErrors=0;slow=0;error="";sub=true;mine=false;clearView('รอสิทธิ์');$('link').textContent='กำลังขอสิทธิ์ควบคุม'
-  claimAt=pingAt=performance.now()
-  if(!document.hidden)lease('A')
-  $('login').hidden=true;$('exit').hidden=false;refresh()
- }))
- c.on('message',(topic,data,packet)=>{
-  if(c!==client||!sub||packet.retain)return
-  if(topic===STATE&&data.toString().startsWith('L93:')){
-    grant(c,data.toString().slice(4));return
-  }
-  if(!hasLock())return
-  if(topic===root+'health'){
-   const x=data.toString().split(',').map(Number)
-   if(x.length===6&&x.every(Number.isFinite)){
-    healthAt=performance.now()
-    healthText='กล้อง · เปิด '+x[5]+' วินาที · Wi-Fi '+x[4]+' dBm · รับคำขอ '+x[0]+' · ส่งภาพ '+x[1]+' · ผิดพลาด '+x[2]+' · ส่งล่าสุด '+x[3]+' ms'
-   }
-   return
-  }
-  if(topic===root+'frame'){receive(c,data);return}
-  if(viewer||topic!==STATE)return
-  const m=data.toString()
-  if(m==='OFFLINE'){refuse('มอเตอร์ออฟไลน์ • ตรวจบอร์ดแล้วเชื่อมใหม่');return}
-  const match=/^([0-9a-f]{8}):([0-9a-f]{8}):([XWSP]):(\d{1,3})$/.exec(m)
-  if(!match)return
-  const now=performance.now()
-  if(held&&now-last>=900)halt(true,'ข้อมูลตอบกลับขาดช่วง')
-  if(token&&token.slice(0,8)!==match[1]){
-   if(held)$('diag').textContent='บอร์ดตัดการขับ • ตรวจ Serial Monitor แล้วกดใหม่'
-   clearPress()
-  }
-  token=m.slice(0,17);last=now;state=match[3]
-  if(waiting&&waiting!==match[1])waiting=''
-  $('board').textContent='ONLINE · '+({W:'เดินหน้า',S:'ถอยหลัง',P:'พักก่อนเปลี่ยนทิศ',X:'หยุด'})[state]+' · '+match[4]+'%'
-  if(held&&state===held)$('note').textContent='บอร์ดยืนยันแล้ว • กดค้างต่อเพื่อหมุน'
-  if(!held&&!waiting&&state==='X')$('note').textContent='มอเตอร์หยุดอยู่'
-  refresh()
+  c.subscribe([root+'frame',root+'health'],{qos:0},(err,g)=>{
+   if(c!==client||!c.connected)return
+   if(err||g?.length!==2||g[0].qos>=128){finish('รับภาพไม่ได้ ตรวจสิทธิ์ MQTT');return}
+   healthDenied=g[1].qos>=128
+   healthAt=-Infinity;gaps=late=missed=skipped=renderSkips=decodeErrors=slow=good=0;pace=10;adjustAt=-Infinity
+   $('login').hidden=true;$('link').textContent='MQTT ONLINE'
+   sub=frameReady=true;clearView('รอภาพจากกล้อง');ask()
+  })
  })
- c.on('error',e=>{
-  error=e.message
-  if(!connectedOnce||[4,5,134,135].includes(e.code)){retryLink=false;c.end(true)}
+ c.on('message',(topic,b,p)=>{
+  if(c!==client||!sub||p.retain||document.hidden)return
+  if(topic===root+'frame'){receive(c,b);return}
+  if(topic!==root+'health')return
+  const a=b.toString().split(',')
+  if(a[6]!=='95'){$('link').textContent='ตรวจเฟิร์มแวร์ CamSolo95';return}
+  if(a[7]!=='-'&&a[7]!==sid){finish('มีผู้ชมอยู่ • ปิดหน้าเดิมแล้วรอ 3 วินาที');return}
+  healthAt=performance.now()
+  healthText='กล้องออนไลน์ • รับคำขอ '+a[0]+' • ส่ง '+a[1]+' • ผิดพลาด '+a[2]+' • ส่งล่าสุด '+a[3]+' ms • Wi-Fi '+a[4]+' dBm • เปิดมา '+a[5]+' วินาที'
  })
+ c.on('error',e=>{if(c===client){if([4,5,134,135].includes(e.code))finish('ตรวจชื่อผู้ใช้และรหัส MQTT');else $('link').textContent=e.message}})
  c.on('close',()=>{
   if(c!==client)return
-  frameReady=false;mine=false;sub=false;clearPress();waiting=token=state='';stopTries=0;last=0
-  if(retryLink&&connectedOnce){
-    clearView('ขาดการเชื่อมต่อ • ล็อกการขับ')
-    $('board').textContent='รอบอร์ดมอเตอร์'
-    $('link').textContent='MQTT หลุด • กำลังเชื่อมใหม่'
-    $('note').textContent='เมื่อพร้อม ให้ปล่อยปุ่มแล้วกดใหม่'
-    return
-  }
-  if(retryLink){retryLink=false;c.end(true)}
-  client=null;sub=false;$('role').disabled=false;clearView('ปิดกล้อง');lost('ไม่มีข้อมูล');$('note').textContent=''
-  $('link').textContent=error||'MQTT OFFLINE'
-  $('login').hidden=false;$('connect').disabled=false;$('exit').hidden=true
+  sub=frameReady=false;clearView('รอเชื่อมต่อใหม่');$('link').textContent='MQTT หลุด • กำลังลองใหม่'
  })
 }
-for(const k of ['W','S']){
- const b=$(k)
- b.oncontextmenu=e=>e.preventDefault()
- b.onpointerdown=e=>{
-  e.preventDefault();if(e.button!==0)return
-  b.setPointerCapture(e.pointerId);press(k,e.pointerId)
- }
- b.onlostpointercapture=e=>{if(owner===e.pointerId)halt(true,e.type)}
-}
-for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{if(owner===e.pointerId)halt(true,e.type)})
-window.onkeydown=e=>{
- if(!hasLock()||!sub||viewer)return
- if(e.target.tagName==='INPUT'&&e.target.type!=='range')return
- if(!['KeyW','KeyS','Space'].includes(e.code)||e.ctrlKey||e.altKey||e.metaKey)return
- e.preventDefault();if(e.repeat)return
- if(e.code==='Space')halt(true,'หยุดด้วย Space');else press(e.code[3],e.code)
-}
-window.onkeyup=e=>{if(owner===e.code)halt()}
-$('stop').onpointerdown=()=>halt(true)
-$('stop').onclick=e=>{if(!e.detail)halt(true)}
-$('exit').onclick=()=>{
- retryLink=false
- if(mine){halt(true);lease('R')}
- mine=false;frameReady=false
- sub=false;lost('ปิดการควบคุม')
- const old=client;client=null;stopTries=0
- clearView('ปิดกล้อง');$('link').textContent='ออกแล้ว'
- $('login').hidden=false;$('role').disabled=false;$('connect').disabled=false;$('exit').hidden=true
- old?.end(!old.connected)
-}
-window.onblur=()=>halt(false,'ออกจากหน้าควบคุม')
-window.onpagehide=()=>{if(client)$('exit').onclick()}
-document.onvisibilitychange=()=>{if(document.hidden&&client){refuse('คืนสิทธิ์เมื่อสลับหน้าจอ • กดเชื่อมต่อใหม่');return}refresh()}
-</script>
-</html>
+setInterval(()=>{
+ if(!sub||document.hidden)return
+ if(!live()&&Number.isFinite(fresh)){gaps++;fallback();clearView('ภาพขาดช่วง',true)}
+ $('health').textContent=performance.now()-healthAt<6500?healthText:healthDenied?'ไม่มีสิทธิ์รับสถานะกล้อง':'รอสถานะ CamSolo95 จากกล้อง'
+ $('stats').textContent='ขาดช่วง '+gaps+' • หมดเวลา '+missed+' • ช้าหรือรหัสไม่ตรง '+late+' • ข้าม '+(skipped+renderSkips)+' • ถอดภาพผิดพลาด '+decodeErrors
+},200)
+document.onvisibilitychange=()=>{if(document.hidden){release();clearView('พักภาพ')}else if(sub){clearView('กำลังรับภาพ');ask()}}
+window.onpagehide=()=>finish('ออกแล้ว')
+</script></html>
